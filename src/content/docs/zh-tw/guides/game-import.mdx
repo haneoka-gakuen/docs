@@ -1,0 +1,97 @@
+---
+title: 遊戲帳號 JSON 匯入
+description: 帳號頁接受的遊戲存檔、卡庫、養成、樂曲進度和轉蛋紀錄欄位，以及分批更新規則。
+---
+
+import { Code } from '@astrojs/starlight/components';
+import save from '../../../../data/game-import.json?raw';
+import state from '../../../../data/gacha-account-state.json?raw';
+
+登入羽丘網頁，在**帳號 → 遊戲帳號 → 遊戲存檔**中開啟**匯入遊戲資料**，選擇**貼上羽丘存檔 JSON**。預覽時核對區服、UID 和各項數量，選擇要更新的項目再匯入。每次對應一個遊戲角色。範例中的 UID 和數值僅用於說明格式。
+
+## 只匯入一首歌
+
+存檔需要 `schema`、`server`、`player._profileId` 和至少一項資料。以下範例僅記錄歌曲 100001 的 EXPERT 全連。
+
+```json
+{
+  "schema": "haneoka-game-save-v1",
+  "server": "intl",
+  "player": {
+    "_profileId": "20000000005",
+    "_liveMusicResults": [
+      {
+        "_mLiveMusicId": 100001,
+        "_expertClearedStatus": 20
+      }
+    ]
+  }
+}
+```
+
+UID 是 11 位遊戲玩家 ID，建議寫成字串。首位決定區服。存檔和轉蛋紀錄使用不同的伺服器代碼。
+
+| 區服 | UID 首位 | 存檔 `server` | 轉蛋 `source.server` |
+| --- | --- | --- | --- |
+| 日服 | 5 | `jp` | `jp` |
+| 臺港澳服 | 2 | `intl` | `global-hmt` |
+| 英語服 | 3 | `intl` | `global-en` |
+| 韓服 | 4 | `intl` | `global-kr` |
+
+## 合併範例
+
+`history` 與 `player` 同級。也可以把 `history` 物件單獨貼到**轉蛋紀錄 JSON**，此時從存檔中省略 `history`。只補轉蛋紀錄時，可選擇已有存檔，或只在 `player` 中填寫 `_profileId`。轉蛋紀錄輸入框由**轉蛋紀錄**開關控制。
+
+<Code code={save.trim()} lang="json" />
+
+## 存檔欄位
+
+`schema` 固定為 `haneoka-game-save-v1`。`savedAt` 是採集時間，可省略或填 `null`。建議使用帶時區的 ISO 8601 時間。`partialItems` 只控制道具庫存的合併方式。以下欄位均位於 `player` 中。
+
+| 用途 | 欄位與含義 |
+| --- | --- |
+| 玩家資料 | `_name` 暱稱，`_playerRank` 玩家等級，`_exp` 累計經驗，`_favoriteMemberCardId` 喜愛成員卡 ID。沒有等級時，可按區服經驗表換算。 |
+| 成員卡 | `_memberCards[]` 每張卡用 `_masterId` 標識。`_exp` 累計經驗，`_awakeCount` 特訓，`_rank` 覺醒，`_liveSkillLevel` 演出技能，`_performanceSkillLevel` 激奏技能。 |
+| 快照 | `_supportCards[]` 使用 `_masterId`、`_exp`、`_rank`（突破）、`_duplicateCount`（重複持有數）。技能等級隨突破推算。 |
+| 角色與加成 | `_characters[]` 使用 `_masterId` 和 `_exp`，缺經驗時配隊可讀 `_rank`。`_bandItems[]` 使用 `_masterId`、`_level`。`_vip._point` 是 TGW 點數。 |
+| 配隊加成 | `bandRanks` 以樂團 ID 對應等級。`playerModifiers` 可含 `characterTotalRank`（角色總等級）、`vipRank`（TGW 等級）、`musicMemoryPoints`（樂曲 ID 對應點數）和 `characterMemoryPoints`（角色 ID 對應點數）。點數為每項能力增加的整數值。 |
+| 養成庫存 | `_items[]` 使用 `_masterItemId`、`_amount`，也接受道具 ID 到數量的物件，如 `{"1":"250"}`。 |
+| 羈絆與角色任務 | `_characterFriendships[]` 使用 `_masterCharacterFriendshipId`、`_exp` 或 `_rank`。`_characterMissions[]` 使用 `_masterCharacterId`、`_receivedMissionIds` 和 `_missions[]`，任務行含 `_masterMissionId`、`_progress`、`_isReceived`。 |
+| 帳號摘要 | `_topHighScoreRatings[]` 中的 `_highScoreRating` 求和。`_degrees`、`_unlockedCostumes`、`_stamps` 按陣列長度統計。 |
+
+每份加成對照表最多 2,048 項，只需填入已知的加成。TGW 等級與點數擇一，提供點數時依伺服器資料換算。
+
+只知道持有關係時，每張卡可只填 `_masterId`。配隊在缺少卡牌 `_exp` 時可讀 `_level`。需要計算升到下一級所需材料時，請提供累計經驗。卡牌、角色和樂團道具使用該服圖鑑 ID，特訓和覺醒使用遊戲數值。網站儲存的隊伍、篩選設定和模擬抽卡結果不屬於遊戲存檔。
+
+## 樂曲進度
+
+`_liveMusicResults[]` 每首歌一行，以 `_mLiveMusicId` 標識。`_easyClearedStatus`、`_normalClearedStatus`、`_hardClearedStatus`、`_expertClearedStatus` 分別表示四個難度。`0` 未通關，`10` 通關，`20` 全連，`30` 全部 PERFECT。最高分使用相同字首，如 `_expertHighScore`。只有分數時不推斷通關狀態。
+
+`_missionCounters[]` 獨立記錄累計次數。`_progress` 是非負整數，最大 `9223372036854775807`。省略的引數預設為 `0`。
+
+| `_missionType` | `_param1` | `_param2` |
+| --- | --- | --- |
+| `76`（總次數）、`77`、`78`、`102`、`137` | 0 | 0 |
+| `81`（單曲） | 歌曲 ID | 0 |
+| `108`（單曲單難度） | 歌曲 ID | 1–5，前四檔對應 EASY 至 EXPERT |
+| `144`、`145`、`146` | 0–9 | 0 |
+
+## 轉蛋紀錄
+
+`schema` 固定為 `haneoka-gacha-history-v1`。必填 `source.server`、`queriedAt`（帶時區的查詢時間）和 `batches`。`source.accountKey` 可省略，填寫時須為與該帳號匹配的 64 位小寫十六進位制值。
+
+選填的 `source.clientVersion` 是用戶端版本。`historyKind` 預設為 `execution`，`legacyOmittedCount` 預設為 0。`coverage.scope` 可填 `server-returned`、`local-collected` 或 `selected-records`。卡池、商品與獎品 ID 使用正整數，上限為 `9223372036854775807`。
+
+- 每個批次的 `prizes` 至少有一項。每抽一項，`prizeId` 是獎品 ID，`converted` 是表示是否已轉換的布林值。
+- `poolId` 是卡池 ID，`productId` 是轉蛋商品 ID，`executedAt` 是 Unix 秒。`freeGems`、`paidGems`、`tickets` 分別表示消耗的免費石、付費石和票。未知可省略或填 `null`，確實未消耗時填 `0`。
+- 最多 100,000 個批次、250,000 個獎品。`batches: []` 可單獨更新點數。相同帳號、同類記錄合併時保留重複抽取次數。
+- 可選的 `history.accountState` 記錄轉蛋點數及兌換計數，不能從抽數推算。區服須相同，`collectedAt` 為帶時區的採集時間。兩個陣列都要提供，空表用 `[]`。同一陣列的 ID 不重複。未知餘額、次數、重置型別或更新時間填 `null`。`resetType` 範圍為 1–4，1 表示不重置。
+
+<Code code={state.trim()} lang="json" />
+
+## 缺失與更新
+
+- 不知道的欄位直接省略。可只匯入一類資料。同一角色按卡牌、歌曲和計數鍵合併。累計經驗、通關狀態、最高分和累計次數保留較高值。時間較早的存檔不會覆蓋較新的存檔，仍可補轉蛋紀錄。
+- 省略 `_items` 保留庫存。提供完整庫存時按整表更新。只更新部分道具時，在頂層加 `"partialItems": true`，按 ID 更新，數量 `0` 表示用盡。無日期的補充資料優先保留已有帶日期的庫存。點數和兌換記錄按最新 `accountState` 整份儲存。
+- 使用 UTF-8，每個輸入框最多 16 MiB。配隊讀取的成員、快照、角色和樂團道具各最多 5,000 行。長整數建議用十進位制字串。區服不匹配或 JSON 格式錯誤會阻止預覽。圖鑑中不存在的 ID 或越界養成值會讓卡庫分項失敗。
+- 僅填寫遊戲資料。請勿包含密碼、權杖、引繼碼、Cookie 或裝置識別碼。確認後網頁在本機儲存存檔，按所選項目同步到羽丘帳號。

@@ -1,0 +1,97 @@
+---
+title: Game account JSON import
+description: Accepted save and gacha history data for team building, upgrades and song progress, including partial updates.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import save from '../../../data/game-import.json?raw';
+import state from '../../../data/gacha-account-state.json?raw';
+
+Sign in to Haneoka on the web. Under **Account → Game accounts → Game saves**, open **Import game data** and choose **Paste Haneoka save JSON**. Check the region, UID and counts in the preview, then choose which sections to update. Each import belongs to one player. The IDs and values below are examples.
+
+## One song
+
+A save requires `schema`, `server`, `player._profileId` and at least one piece of data. This example adds a Full Combo on the EXPERT chart of song 100001.
+
+```json
+{
+  "schema": "haneoka-game-save-v1",
+  "server": "intl",
+  "player": {
+    "_profileId": "20000000005",
+    "_liveMusicResults": [
+      {
+        "_mLiveMusicId": 100001,
+        "_expertClearedStatus": 20
+      }
+    ]
+  }
+}
+```
+
+Use the 11-digit player UID as a string. Its first digit identifies the region. Saves and gacha history use different region codes.
+
+| Region | UID starts with | Save `server` | History `source.server` |
+| --- | --- | --- | --- |
+| Japan | 5 | `jp` | `jp` |
+| Taiwan, Hong Kong and Macao | 2 | `intl` | `global-hmt` |
+| English regions | 3 | `intl` | `global-en` |
+| Korea | 4 | `intl` | `global-kr` |
+
+## Combined example
+
+Place `history` alongside `player`, or omit it and paste the history object in the separate **Gacha History JSON** field. Turn on **Gacha History** to show that field. For history alone, select an existing save or provide just `_profileId` inside `player`.
+
+<Code code={save.trim()} lang="json" />
+
+## Save fields
+
+Use `haneoka-game-save-v1` for `schema`. The capture time `savedAt` may be omitted or `null`. Use ISO 8601 with a time zone when known. The top-level `partialItems` flag applies only to item quantities. The following fields belong to `player`.
+
+| Data | Fields |
+| --- | --- |
+| Profile | `_name`, `_playerRank`, cumulative `_exp` and `_favoriteMemberCardId`. If rank is missing, the regional EXP table can supply it. |
+| Members | Each `_memberCards[]` row has a card `_masterId`. Optional fields are `_exp`, `_awakeCount` (training), `_rank` (awakening), `_liveSkillLevel` and `_performanceSkillLevel` (GEKISO skill). |
+| Snapshots | `_supportCards[]` uses `_masterId`, `_exp`, `_rank` (limit break) and `_duplicateCount`. Skill levels follow limit breaks. |
+| Bonuses | `_characters[]` uses `_masterId` and `_exp`. The team builder accepts `_rank` when EXP is missing. `_bandItems[]` uses `_masterId` and `_level`. `_vip._point` holds TGW points. |
+| Team bonuses | `bandRanks` maps band IDs to ranks. `playerModifiers` accepts `characterTotalRank`, `vipRank` (TGW rank), `musicMemoryPoints` by song ID and `characterMemoryPoints` by character ID. Points are integer additions to each power component. |
+| Upgrade materials | `_items[]` uses `_masterItemId` and `_amount`. An ID-to-quantity map such as `{"1":"250"}` also works. |
+| Bonds and missions | `_characterFriendships[]` uses `_masterCharacterFriendshipId` and `_exp` or `_rank`. Each `_characterMissions[]` group has `_masterCharacterId`, `_receivedMissionIds` and `_missions[]` with `_masterMissionId`, `_progress` and `_isReceived`. |
+| Account summary | Rating sums `_highScoreRating` in `_topHighScoreRatings[]`. Titles, costumes and stamps use the lengths of `_degrees`, `_unlockedCostumes` and `_stamps`. |
+
+Each bonus map accepts up to 2,048 entries. Supply only known bonuses. Give either TGW rank or points. Points are converted using the regional rank table.
+
+For ownership alone, `_masterId` is sufficient. The team builder reads `_level` when a card has no `_exp`. Exact upgrade costs require cumulative EXP. Use catalogue IDs for the chosen server and in-game training and awakening values. Saved team compositions, filters and simulated draws are separate website data.
+
+## Song progress
+
+Each `_liveMusicResults[]` row identifies a song by `_mLiveMusicId`. Use `_easyClearedStatus`, `_normalClearedStatus`, `_hardClearedStatus` and `_expertClearedStatus`. The values are `0` uncleared, `10` Clear, `20` Full Combo and `30` All Perfect. High scores use the same prefix, such as `_expertHighScore`. A score alone does not set a clear mark.
+
+`_missionCounters[]` stores cumulative counts independently. `_progress` is an integer from 0 to 9223372036854775807. Omitted parameters default to 0.
+
+| `_missionType` | `_param1` | `_param2` |
+| --- | --- | --- |
+| `76` (total), `77`, `78`, `102`, `137` | 0 | 0 |
+| `81` (song) | Song ID | 0 |
+| `108` (chart) | Song ID | 1–5, with 1–4 corresponding to EASY through EXPERT |
+| `144`, `145`, `146` | 0–9 | 0 |
+
+## Gacha history
+
+Use `haneoka-gacha-history-v1` for `schema`. Include `source.server`, `queriedAt` (timestamp with time zone) and `batches`. Omit `source.accountKey` unless it is the matching 64-character lowercase hexadecimal account key.
+
+Optional `source.clientVersion` gives the client version. `historyKind` defaults to `execution` and `legacyOmittedCount` to 0. `coverage.scope` accepts `server-returned`, `local-collected` or `selected-records`. Pool, product and prize IDs are positive integers up to `9223372036854775807`.
+
+- Each batch needs at least one entry in `prizes`. Each draw has a prize ID `prizeId` and a boolean `converted` indicating whether the prize was converted.
+- `poolId` identifies the pool and `productId` the draw product. `executedAt` is Unix time in seconds. `freeGems`, `paidGems` and `tickets` are amounts spent. Omit unknown values or use `null`. Use `0` for a known zero cost.
+- The limits are 100,000 batches and 250,000 prizes. Use `batches: []` for a points-only update. Merging the same history kind for the same player preserves repeated identical draws.
+- Optional `history.accountState` records point balances and redemptions separately from draws. Use the same region and give `collectedAt` a time zone. Both arrays are required. Use `[]` for an empty list and unique IDs within each list. Unknown balances, counts, reset types and update times take `null`. `resetType` ranges from 1 to 4, with 1 meaning no reset.
+
+<Code code={state.trim()} lang="json" />
+
+## Partial updates
+
+- Omit unknown fields. Cards, songs and counters merge by key for the same player. Cumulative EXP, clear marks, high scores and counts keep the higher value. An older dated save can still add history without replacing the newer save.
+- Omit `_items` to keep existing stock. Providing it replaces the list by default. For selected items, set `"partialItems": true` at the top level. Each supplied quantity replaces that ID's balance, including `0`. Dated quantities take precedence over undated ones. The latest `accountState` replaces the previous one as a whole.
+- Use UTF-8 and at most 16 MiB per field. The team builder accepts up to 5,000 rows each for members, Snapshots, characters and band items. Use decimal strings for large integers. Invalid JSON or mismatched regions block preview. Unknown catalogue IDs or out-of-range upgrades can prevent the Box update.
+- Leave out passwords, tokens, transfer codes, cookies and device IDs. Confirmation stores a local save and syncs the selected data to the signed-in account.

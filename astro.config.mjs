@@ -47,7 +47,7 @@ export default defineConfig({
         {
           label: "Open platform and community",
           translations: { "zh-CN": "开放平台与社区", "zh-TW": "開放平台與社群", ja: "オープンプラットフォームとコミュニティ", ko: "오픈 플랫폼과 커뮤니티" },
-          items: ["guides/team-data", "community", "community/profiles", "community/posts", "community/uploads", "auth"],
+          items: ["guides/team-data", "guides/game-import", "community", "community/profiles", "community/posts", "community/uploads", "auth"],
         },
         { label: "Engines", translations: { "zh-CN": "引擎", "zh-TW": "引擎", ja: "エンジン", ko: "엔진" }, items: ["suite", "suite/vega", "suite/altair", "suite/deneb", "suite/cassiopeia", "sonolus"] },
         { label: "Reference", translations: { "zh-CN": "参考", "zh-TW": "參考", ja: "リファレンス", ko: "참조" }, items: ["reference/openapi", "reference/schemas", "reference/images", "reference/tools", "reference/chart-images"] },

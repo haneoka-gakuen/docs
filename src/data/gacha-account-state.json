@@ -1,0 +1,21 @@
+{
+  "schema": "haneoka-gacha-account-state-v1",
+  "source": {
+    "server": "global-hmt"
+  },
+  "collectedAt": "2026-11-01T09:30:00Z",
+  "gachaPoints": [
+    {
+      "gachaId": "1",
+      "balance": 20
+    }
+  ],
+  "exchanges": [
+    {
+      "exchangeProductId": "1",
+      "count": 1,
+      "resetType": 1,
+      "counterUpdatedAt": null
+    }
+  ]
+}

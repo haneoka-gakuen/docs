@@ -1,0 +1,98 @@
+{
+  "schema": "haneoka-game-save-v1",
+  "server": "intl",
+  "savedAt": "2026-11-01T09:30:00Z",
+  "partialItems": true,
+  "player": {
+    "_profileId": "20000000005",
+    "_name": "Haneoka",
+    "_playerRank": 42,
+    "_memberCards": [
+      {
+        "_masterId": 1,
+        "_level": 10,
+        "_awakeCount": 1,
+        "_rank": 1,
+        "_liveSkillLevel": 1,
+        "_performanceSkillLevel": 1
+      }
+    ],
+    "_supportCards": [
+      {
+        "_masterId": 1,
+        "_exp": "0",
+        "_rank": 1,
+        "_duplicateCount": 2
+      }
+    ],
+    "_characters": [
+      {
+        "_masterId": 1,
+        "_rank": 2
+      }
+    ],
+    "_bandItems": [
+      {
+        "_masterId": 101,
+        "_level": 1
+      }
+    ],
+    "_items": [
+      {
+        "_masterItemId": 1,
+        "_amount": "250"
+      }
+    ],
+    "_liveMusicResults": [
+      {
+        "_mLiveMusicId": 100001,
+        "_hardClearedStatus": 30,
+        "_hardHighScore": 123456
+      }
+    ],
+    "_missionCounters": [
+      {
+        "_missionType": 108,
+        "_param1": 100001,
+        "_param2": 3,
+        "_progress": "12"
+      }
+    ],
+    "bandRanks": {
+      "1": 2
+    },
+    "playerModifiers": {
+      "characterTotalRank": 25,
+      "vipRank": 1,
+      "musicMemoryPoints": {
+        "100001": 10
+      },
+      "characterMemoryPoints": {
+        "1": 5
+      }
+    }
+  },
+  "history": {
+    "schema": "haneoka-gacha-history-v1",
+    "source": {
+      "server": "global-hmt"
+    },
+    "queriedAt": "2026-11-01T09:30:00Z",
+    "batches": [
+      {
+        "poolId": "1",
+        "productId": "1",
+        "executedAt": 1793523600,
+        "freeGems": 300,
+        "paidGems": 0,
+        "tickets": 0,
+        "prizes": [
+          {
+            "prizeId": "1",
+            "converted": false
+          }
+        ]
+      }
+    ]
+  }
+}
