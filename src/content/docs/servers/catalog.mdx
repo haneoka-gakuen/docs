@@ -15,7 +15,7 @@ GET /api/v1/{resource}?server=jp
 GET /api/v1/{resource}/{id}?server=jp
 ```
 
-The default server is `intl`. The `server` query selects another active server. These routes use the same catalog handler as `/api/v1/servers/{server}/{resource}`; the explicit form belongs in build and archival tooling that also needs a release parameter.
+Omit `server` for `intl`, or set it to `jp`. Both forms return the data directly.
 
 Common resource names include `songs`, `bands`, `characters`, `cards`, `stories`, `events`, `audio`, `videos`, and `voices`. The selected catalog is authoritative: use its resource names, IDs, views, and relations instead of maintaining a hard-coded list.
 
@@ -68,19 +68,13 @@ GET /api/v1/{resource}/views/{view}?server=intl&limit=20
   "items": [{ "id": "100070", "value": { "musicId": 100070 } }],
   "total": 84,
   "limit": 20,
-  "nextCursor": "opaque-cursor-from-the-response",
-  "release": {
-    "schema": "haneoka-resource-release-identity-v1",
-    "server": "intl",
-    "releaseId": "r-0123456789abcdef0123",
-    "sourceId": "source-snapshot-id"
-  }
+  "nextCursor": "…"
 }
 ```
 
-This abbreviated example illustrates the envelope; entity fields and counts come from the selected catalog. `limit` is 1–100, with a default of 50 when a cursor enables pagination without a limit. A request scans at most eight entity shards, so a page can contain fewer than `limit` items, including an empty page with a continuation cursor. End only when `nextCursor === null`. The order is shard order and lexicographic ID order, not game order or numeric ID order.
+`limit` 1–100
 
-Pass the cursor unchanged through `URLSearchParams`. It retains the first page's release across current-pointer updates and is tied to server, resource and view. Use the same scope for subsequent pages. A malformed/mismatched cursor returns `400 invalid_cursor`; an unavailable retained release returns `404 release_not_found`. Restart from a fresh first page if that snapshot is no longer available. Pagination is supported only for collections/views with entity storage. Omit both `limit` and `cursor` to retain the existing full-index response. Batch `id` and pagination cannot be combined.
+A page may be shorter than `limit` or empty. Follow `nextCursor` until it is `null`. Use the same server, resource and view. Start again from page one after `invalid_cursor`.
 
 ```js
 const scope = { server: "intl", limit: "20" };
@@ -124,31 +118,22 @@ The response is:
 
 ## Views and relations
 
-The catalog manifest declares optional views and relations for each resource. A view is a named projection with its own index and entity shape:
+<ApiTry path="/api/v1/catalog" query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} />
+
+Use `index` for a summary and `entity` for one complete record. Substitute the entry key for `{id}`. `views` lists alternative collections. Use `relations` to find related records in one request.
+
+Read one home scene, or find the songs belonging to band 1.
+
+<ApiTry path="/api/v1/stories/views/home-spots/{id}" params={[{ name: "id", value: "10001" }]} />
+
+<ApiTry path="/api/v1/songs/relations/band/{id}" params={[{ name: "id", value: "1" }]} />
 
 ```http
 GET /api/v1/{resource}/views/{view}
 GET /api/v1/{resource}/views/{view}/{id}
 GET /api/v1/{resource}/views/{view}?id={id}&id={id}
-```
-
-A relation is addressed by its resource, relation name, and key:
-
-```http
 GET /api/v1/{resource}/relations/{relation}/{key}
 ```
-
-The manifest's `valueMode` explains the result. `ids` relations expand to canonical entities keyed by ID. `records` relations return provider records from the relation document. An empty relation key returns `{}` when the relation exists but has no value.
-
-Use the selected server's manifest when you need these names:
-
-<ApiTry path="/api/v1/servers/{server}/catalog" params={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} />
-
-```bash
-curl --fail-with-body https://haneoka.org/api/v1/servers/intl/catalog
-```
-
-The manifest describes resource `kind`, count, index path, entity store, view paths and shapes, relation names, and dependencies. Its storage fields are useful for a crawler; application code can stay on the direct routes.
 
 ## Field semantics that matter in clients
 
@@ -169,4 +154,4 @@ GET /api/v1/servers/{server}/{resource}
 GET /api/v1/servers/{server}/{resource}/{id}
 ```
 
-Add `release=r-<20 lowercase hex characters>` only when a reproducible build or archive needs one immutable catalog. [Advanced server contracts](../releases/) explains the release, source, media, and storage surfaces.
+These are equivalent to the short routes with `server` in the query.

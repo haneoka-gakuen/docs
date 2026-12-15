@@ -1,6 +1,6 @@
+import { embedBase } from "./api-origin.js";
 import { demoText } from "./demo-text.js";
 import { activate, release } from "./demo-lifecycle.js";
-const epoch = "https://haneoka.org/embed/";
 const exampleBase = new URL("./", import.meta.url).href;
 const ownChart = () => ({ version: 1, bpmChanges: [{ tick: 0, beat: 0, timeMs: 0, bpm: 120 }], signatureChanges: [], timeScaleChanges: [], timeline: { skills: [], fever: [], callChanges: [] }, lines: [], durationMs: 8000, notes: Array.from({ length: 12 }, (_, i) => ({ id: i, tick: i * 240, timeMs: 500 + i * 500, beat: i, pos: i % 6 * 4, size: 4, laneX: (i % 6 * 4 + 2) / 12 - 1, width: 4 / 12, operateType: 1, judgementType: 1, judgementAreaOffsetType: 0, direction: 0, critical: false, judged: true, visible: true, lineIds: [], slideAlong: false, indexInLine: null, easeL: null, easeR: null })) });
 const tone = () => {
@@ -23,7 +23,7 @@ const authoredRenderer = { create({ element, chart }) {
       const remain = note.timeMs - snapshot.timeMs;
       if (remain >= -100 && remain < 2500) context.fillRect(note.pos / 24 * width, (1 - remain / 2500) * (height - 48), note.size / 24 * width - 3, 12);
     }
-    context.fillStyle = style.getPropertyValue("--md-sys-color-on-surface"); context.font = "16px sans-serif"; context.fillText(`Original chart · ${(snapshot.timeMs / 1000).toFixed(1)}s`, 12, 24);
+    context.fillStyle = style.getPropertyValue("--md-sys-color-on-surface"); context.font = "16px sans-serif"; context.fillText(`Original chart / ${(snapshot.timeMs / 1000).toFixed(1)}s`, 12, 24);
   }, resize(w, h, r) { width = w; height = h; ratio = r; canvas.width = Math.round(w * r); canvas.height = Math.round(h * r); }, laneAtClientPoint(x, y) { const box = canvas.getBoundingClientRect(); return x < box.left || x > box.right || y < box.top || y > box.bottom ? -1 : Math.min(23, (x - box.left) / box.width * 24); }, dispose() { canvas.remove(); } };
 } };
 export function install(root) {
@@ -75,7 +75,7 @@ export function install(root) {
     if (input === "author") options.document = { chart: ownChart(), audio: "original-tone.wav" };
     if (input === "http") value.url = kind === "story" ? field("url").value : new URL("chart.json", exampleBase).href;
     if (input === "haneoka") {
-      value.publicSource = kind === "story" ? { id: "millsage_004_1_02" } : { songId: "100070", difficulty: "expert" };
+      value.publicSource = kind === "story" ? { id: "millsage_004_1_02" } : { songId: "100001", difficulty: "expert" };
 
     }
     if (kind === "story") { Object.assign(options, { theme: input === "haneoka" ? "haneoka" : "portable", brandingCorner: "top-left" }); if (input === "file") options.assetsBase = exampleBase; }
@@ -105,15 +105,14 @@ export function install(root) {
       await activate({ root, exit }); signal.throwIfAborted(); if (current !== generation) return;
       const config = read();
       const hostedInput = kind === "story" && config.input === "haneoka";
-      const [core, sdk] = hostedInput ? [undefined, await import(`${epoch}vega-haneoka.js`)] : await Promise.all([import(`${epoch}core.js`), import(`${epoch}${kind === "story" ? "vega" : "cassiopeia"}.js`)]);
+      const [core, sdk] = hostedInput ? [undefined, await import(`${embedBase}vega-haneoka.js`)] : await Promise.all([import(`${embedBase}core.js`), import(`${embedBase}${kind === "story" ? "vega" : "cassiopeia"}.js`)]);
       signal.throwIfAborted(); if (current !== generation) return;
       nativeControls = kind === "story" && config.options.theme === "haneoka";
       const options = { ...config.options, signal, onEvent(event) { if (current === generation) show(event); } };
       if (config.input !== "author") delete options.document;
       if (config.input === "http") options.source = core.httpDataSource({ url: config.url });
       else if (config.input === "file") { const file = field("file").files[0]; if (!file) throw new Error(text("Choose a JSON file", "请选择 JSON 文件")); options.source = core.fileDataSource(file); }
-      else if (config.input === "haneoka" && !hostedInput) options.source = sdk.haneokaChartSource(config.publicSource);
-      else if (config.input !== "author" && !hostedInput) throw new TypeError("Unknown input");
+      else if (!["author", "haneoka"].includes(config.input)) throw new TypeError("Unknown input");
       if (hostedInput) {
         const { locale, server, signal, onEvent, source, document, fetcher, headers, credentials, maxBytes, onListenerError, ...playerOptions } = options;
         handle = sdk.mountHaneokaStory(stage, {
@@ -121,12 +120,15 @@ export function install(root) {
           playerOptions, ...(config.cubism ? { runtime: config.cubism } : {}),
         });
       } else if (kind === "story") {
-        if (options.theme === "haneoka") { const theme = await import(`${epoch}vega-theme.js`); options.plugins = theme.haneokaStoryPlugins; signal.throwIfAborted(); }
+        if (options.theme === "haneoka") { const theme = await import(`${embedBase}vega-theme.js`); options.plugins = theme.haneokaStoryPlugins; signal.throwIfAborted(); }
         if (config.cubism) options.plugins = [...(options.plugins ?? []), sdk.cubismStoryPlugin(config.cubism)];
         options.fetcher = request => fetch(new Request(request, { referrerPolicy: "no-referrer" }));
         handle = sdk.mountStory(stage, options);
+      } else if (config.input === "haneoka" && !config.nativeTheme) {
+        handle = sdk.mountHaneokaChart(stage, { ...config.publicSource, ...options });
       } else {
         const blob = tone();
+        if (config.input === "haneoka") options.source = sdk.haneokaChartSource(config.publicSource);
         options.resolveResource = key => key === "original-tone.wav" ? blob : key;
         if (config.input === "author" && options.assetsBase === undefined) options.assetsBase = exampleBase;
         if (config.input === "haneoka" || config.nativeTheme) options.theme = sdk.haneokaChartTheme(config.nativeTheme ?? {});
@@ -135,7 +137,7 @@ export function install(root) {
       }
       await handle.ready; signal.throwIfAborted(); if (current !== generation) return;
       controls(true); stage.setAttribute("aria-busy", "false"); status.textContent = nativeControls ? text("Loaded — use Play in the scene", "已加载，请使用画面内的播放按钮") : text("Loaded — press Play", "已加载，点击播放");
-      if (kind === "chart" && !options.theme) field("set-skin").disabled = true;
+      if (kind === "chart" && config.input !== "haneoka" && !options.theme) field("set-skin").disabled = true;
     } catch (error) {
       if (current === generation) { const failed = handle; handle = undefined; await failed?.dispose().catch(() => {}); if (current !== generation) return; controls(false); stage.setAttribute("aria-busy", "false"); status.textContent = error.message; show({ type: "error", error }); }
     } finally {

@@ -107,7 +107,7 @@ storyDocument を mountStory の document として渡し、同じリソース�
 ```js
 import { createEmbedLoader, haneokaDataSource } from "https://haneoka.org/embed/core.js";
 const loader = createEmbedLoader({
-  source: haneokaDataSource({ resource: "songs", id: "100070" }),
+  source: haneokaDataSource({ resource: "songs", id: "100001" }),
   server: "intl", locale: "en",
 });
 const song = await loader.load();
@@ -212,4 +212,8 @@ ID はローダーごとに独立して増えます。key は $data か、リソ
 
 ## 任意のブランディングのヘルパー
 
-`createHaneokaBranding(document,options={})` は、ホスト済みの core の窓口と、パッケージの `/branding` エントリーからエクスポートされます。必須の `document` はホストの DOM の Document で、`corner?:"top-left"|"top-right"|"bottom-left"|"bottom-right"` の既定は top-left です。HTMLAnchorElement を返し、画像のリクエストはせず、自分で追加もしません。位置指定された全面のホストに半透明のオーバーレイとして追加し、48px のタッチ領域を保ち、後始末のときに取り除いてください。href は https://haneoka.org/ 固定で、target は _blank、noopener 付きです。元のインライン SVG、48px のタッチ領域、フォーカスは用意されています。表示を担う埋め込みのホストはこのヘルパーを自動で管理します。データ専用の core をインポートしても DOM は作られません。
+`createHaneokaBranding(document, { corner: "top-left" })`
+
+戻り値のリンクを、位置の基準になるコンテナに追加します。 流れ星のボタンから [Haneoka](https://haneoka.org/) を開けます。マウスを合わせるか Tab キーで選択するとサイト名が表示されます。32 px のアイコンに 48 px のタッチ領域を設け、再生画面の大きさを保ちます。
+
+`corner` / `top-left`, `top-right`, `bottom-left`, `bottom-right`

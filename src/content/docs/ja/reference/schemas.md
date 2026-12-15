@@ -21,48 +21,36 @@ description: API 全体で使う安定したレスポンスのエンベロープ
 
 分岐に使う値は `code` です。`message` はわかりやすさのために変わることがあります。`requestId` は任意で、あればサポートへの報告に含めてください。
 
-## リリースの識別子（上級者向け）
+## GET /api/v1/catalog
+
+一覧には index の URL、詳細には entity の URL テンプレートを使います。views と relations は利用できる名前の一覧です。単独のドキュメントには entity がない場合があります。
 
 ```json
 {
-  "schema": "haneoka-resource-release-identity-v1",
-  "server": "server-slug-from-registry",
-  "releaseId": "r-0123456789abcdef0123",
-  "sourceId": "source-snapshot-id"
-}
-```
-
-表示している値はフィールドの役割を説明するものです。以降のリクエストにはサービスが返した ID を使ってください。
-
-## カタログマニフェスト
-
-```json
-{
-  "schema": "haneoka-catalog-storage-v2",
-  "server": "server-slug",
-  "sourceId": "source-snapshot-id",
-  "summary": "api/v1/catalog/summary.json",
-  "partition": { "algorithm": "fnv1a32-mod-256", "shards": 256 },
+  "server": "intl",
   "resources": {
     "songs": {
-      "count": 85,
-      "dependencies": ["bands", "items", "song-meta", "videos"],
-      "entities": {
-        "algorithm": "fnv1a32-mod-256",
-        "count": 85,
-        "prefix": "api/v1/catalog/songs/entities/",
-        "shards": ["01", "06", "09"]
-      },
-      "index": "api/v1/catalog/songs/index.json",
       "kind": "collection",
-      "relations": {},
-      "views": {}
+      "count": 84,
+      "index": "/api/v1/songs",
+      "entity": "/api/v1/songs/{id}",
+      "views": [],
+      "relations": ["band"]
     }
   }
 }
 ```
 
-各リソースのメタデータオブジェクトは `kind`、`count`、`dependencies`、`index`、任意の `entities`、`relations`、`views` を宣言します。エンティティとリレーションのストレージ記述子には、FNV-1a のシャード方式、シャード数、プレフィックス、シャード名が含まれます。リレーションのメタデータは `entityCount` と `valueMode`（`ids` か `records`）を、ビューのメタデータは独自のエンティティストア、`path`、`shape`（`array` か `object`）を宣言します。マニフェストは、どのカタログルートが存在するかを決める中心的な DTO です。例ではシャードの一覧を省略しているので、サービスが返す完全な一覧を使ってください。
+## GET /api/v1/songs?limit=1
+
+```json
+{
+  "items": [{ "id": "100001", "value": { "musicId": 100001 } }],
+  "total": 84,
+  "limit": 1,
+  "nextCursor": "…"
+}
+```
 
 ## カタログのバッチ
 

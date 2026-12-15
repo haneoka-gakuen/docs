@@ -107,7 +107,7 @@ storyDocument를 mountStory의 document로 넘기고, 같은 리소스 디렉터
 ```js
 import { createEmbedLoader, haneokaDataSource } from "https://haneoka.org/embed/core.js";
 const loader = createEmbedLoader({
-  source: haneokaDataSource({ resource: "songs", id: "100070" }),
+  source: haneokaDataSource({ resource: "songs", id: "100001" }),
   server: "intl", locale: "en",
 });
 const song = await loader.load();
@@ -212,4 +212,8 @@ ID는 로더마다 따로 늘어나며, key는 $data나 리소스 키 그대로�
 
 ## 선택적 브랜딩 도우미
 
-`createHaneokaBranding(document,options={})`는 호스팅된 core 창구와 패키지 `/branding` 진입점에서 내보냅니다. 필수 `document`는 호스트 DOM Document이며, `corner?:"top-left"|"top-right"|"bottom-left"|"bottom-right"`의 기본값은 top-left입니다. HTMLAnchorElement를 반환하며, 이미지 요청을 하지 않고 스스로 붙지도 않습니다. 위치가 지정된 전체 크기 호스트에 반투명 오버레이로 붙이고, 48px 터치 영역을 유지하며, 정리할 때 제거하세요. href는 https://haneoka.org/로 고정이고 target은 _blank, noopener가 붙습니다. 원래 인라인 SVG, 48px 터치 영역, 포커스가 제공됩니다. 표시용 임베드 호스트는 이 도우미를 자동으로 관리합니다. 데이터 전용 core를 가져와도 DOM은 만들어지지 않습니다.
+`createHaneokaBranding(document, { corner: "top-left" })`
+
+반환된 링크를 위치 기준이 되는 컨테이너에 추가하세요. 별똥별 버튼을 누르면 [Haneoka](https://haneoka.org/)가 열립니다. 마우스를 올리거나 Tab 키로 선택하면 사이트 이름이 나타납니다. 32px 아이콘에 48px 터치 영역을 두어 화면의 크기를 유지합니다.
+
+`corner` / `top-left`, `top-right`, `bottom-left`, `bottom-right`

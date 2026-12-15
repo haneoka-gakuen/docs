@@ -6,6 +6,8 @@ description: Three/Spine 장면을 마운트하고, 직접 가진 리소스를 �
 import DemoHomeSpot from "../../../../components/DemoHomeSpot.astro";
 
 
+
+`/api/v1/stories/views/home-spots/10001`에서 장면 하나만 읽습니다. [장면 목록](https://haneoka.org/api/v1/stories/views/home-spots)에서 `spine`이 있는 ID를 고르세요.
 `@haneoka/embed-home-spot`은 웹사이트의 컨테이너 안에 Three/Spine 장면을 마운트합니다. 직접 만든 장면이나 ID로 고른 현재 공개 Home Spot을 받습니다. 공개 장면 제공자가 카메라, 작성된 애니메이션, 레이어 합성, 히트 테스트, 디코딩된 에셋, WebGL 수명 주기를 맡습니다. 임베드는 이식 가능한 데이터 소스와 인코딩된 리소스 바이트를 그 제공자에 연결합니다.
 
 
@@ -21,7 +23,7 @@ import DemoHomeSpot from "../../../../components/DemoHomeSpot.astro";
 
 ## 실제 Haneoka 장면 불러오기
 
-1. 같은 예제에서 **Haneoka ID**를 누릅니다. JSON이 `spotId: "40002"`와 `server: "intl"`로 바뀝니다.
+1. 같은 예제에서 **Haneoka ID**를 누릅니다. JSON이 `spotId: "10001"`와 `server: "intl"`로 바뀝니다.
 2. **불러오기**를 누르고 **준비됨**이 될 때까지 기다립니다. 캐릭터 버튼은 이제 이 장면의 실제 레이어에서 나옵니다.
 3. 그 버튼으로 선택하고, **다시 재생**, **PNG 내보내기**, **종료 후 해제**를 시험합니다.
 
@@ -35,7 +37,7 @@ import DemoHomeSpot from "../../../../components/DemoHomeSpot.astro";
 import { mountHaneokaHomeSpot } from "https://haneoka.org/embed/home-spot.js";
 
 const spot = mountHaneokaHomeSpot(document.querySelector("#spot"), {
-  spotId: "40002",
+  spotId: "10001",
   server: "intl",
   locale: "en",
   ariaLabel: "Garage scene",
@@ -192,7 +194,7 @@ await spot.dispose();
 
 ```js
 import { mountHaneokaHomeSpot } from "https://haneoka.org/embed/home-spot.js";
-const scene = mountHaneokaHomeSpot(element, { spotId: "40002", server: "intl", locale: "en" });
+const scene = mountHaneokaHomeSpot(element, { spotId: "10001", server: "intl", locale: "en" });
 await scene.ready;
 const character = scene.document.layers.find(layer => layer.characterId > 0);
 if (character) scene.update({ selectedCharacterId: character.characterId });
@@ -201,7 +203,7 @@ const png = await scene.exportPng({ width: 512, height: 288 });
 await scene.dispose();
 ```
 
-안정 별칭은 실제 배포된 SDK를 따릅니다. 검증된 릴리스는 manifest.modules로 고정하세요. 불변 r22는 자체 소스·레이아웃 동작을 유지한 채 계속 쓸 수 있습니다. 현재 공통 브랜딩은 뷰포트 전체 위에서 장면 모서리에 투명 배경과 불투명도 55% 아이콘을 씁니다. 캡처는 장면 캔버스만 내보냅니다. SDK 산출물은 배포할 때 소스에서 만들어지며, npm은 별도 공개 단계입니다.
+`https://haneoka.org/embed/`에서 직접 가져오세요. 호환되는 구성 요소가 자동으로 선택됩니다. 플레이어를 더 이상 사용하지 않으면 `dispose()`를 호출하세요.
 
 ## mountHomeSpot과 공개 마운트 옵션 전체
 

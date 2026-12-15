@@ -21,48 +21,36 @@ description: API 使用的稳定响应 envelope 和标识符规则。
 
 `code` 是用于分支处理的值。`message` 可能为了清晰度而改变。`requestId` 是可选的，存在时应包含在支持报告中。
 
-## Release identity（高级）
+## GET /api/v1/catalog
+
+用 index 读取列表，用 entity 指定的地址模板读取单条数据。views 和 relations 列出可用名称。单个文档可能没有 entity。
 
 ```json
 {
-  "schema": "haneoka-resource-release-identity-v1",
-  "server": "server-slug-from-registry",
-  "releaseId": "r-0123456789abcdef0123",
-  "sourceId": "source-snapshot-id"
-}
-```
-
-显示的值用于说明字段职责。后续请求请使用服务返回的 ID。
-
-## Catalog manifest
-
-```json
-{
-  "schema": "haneoka-catalog-storage-v2",
-  "server": "server-slug",
-  "sourceId": "source-snapshot-id",
-  "summary": "api/v1/catalog/summary.json",
-  "partition": { "algorithm": "fnv1a32-mod-256", "shards": 256 },
+  "server": "intl",
   "resources": {
     "songs": {
-      "count": 85,
-      "dependencies": ["bands", "items", "song-meta", "videos"],
-      "entities": {
-        "algorithm": "fnv1a32-mod-256",
-        "count": 85,
-        "prefix": "api/v1/catalog/songs/entities/",
-        "shards": ["01", "06", "09"]
-      },
-      "index": "api/v1/catalog/songs/index.json",
       "kind": "collection",
-      "relations": {},
-      "views": {}
+      "count": 84,
+      "index": "/api/v1/songs",
+      "entity": "/api/v1/songs/{id}",
+      "views": [],
+      "relations": ["band"]
     }
   }
 }
 ```
 
-每个 resource metadata 对象声明 `kind`、`count`、`dependencies`、`index`、可选的 `entities`、`relations` 和 `views`。Entity 和 relation storage descriptor 包含 FNV-1a shard algorithm、shard count、prefix 和 shard names。Relation metadata 声明 `entityCount` 和 `valueMode`（`ids` 或 `records`）；view metadata 声明自身的 entity store、`path` 以及 `shape`（`array` 或 `object`）。manifest 是决定可用 catalog 路由的核心 DTO。示例缩短了 shard 列表；请使用服务返回的完整列表。
+## GET /api/v1/songs?limit=1
+
+```json
+{
+  "items": [{ "id": "100001", "value": { "musicId": 100001 } }],
+  "total": 84,
+  "limit": 1,
+  "nextCursor": "…"
+}
+```
 
 ## Catalog batch
 

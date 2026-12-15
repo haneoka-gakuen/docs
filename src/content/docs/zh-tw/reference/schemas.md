@@ -21,48 +21,36 @@ description: 整個 API 共用的穩定回應封裝與識別碼規則。
 
 用來分支判斷的是 `code`。`message` 可能為了更清楚而改變。`requestId` 為選用，若有請附在支援回報中。
 
-## 版本識別（進階）
+## GET /api/v1/catalog
+
+使用 index 讀取列表，以 entity 指定的網址範本查詢單筆資料。views 和 relations 列出可用的名稱。單一文件可能沒有 entity。
 
 ```json
 {
-  "schema": "haneoka-resource-release-identity-v1",
-  "server": "server-slug-from-registry",
-  "releaseId": "r-0123456789abcdef0123",
-  "sourceId": "source-snapshot-id"
-}
-```
-
-顯示的值用來說明欄位的角色。後續請求請使用服務回傳的 ID。
-
-## 目錄清單
-
-```json
-{
-  "schema": "haneoka-catalog-storage-v2",
-  "server": "server-slug",
-  "sourceId": "source-snapshot-id",
-  "summary": "api/v1/catalog/summary.json",
-  "partition": { "algorithm": "fnv1a32-mod-256", "shards": 256 },
+  "server": "intl",
   "resources": {
     "songs": {
-      "count": 85,
-      "dependencies": ["bands", "items", "song-meta", "videos"],
-      "entities": {
-        "algorithm": "fnv1a32-mod-256",
-        "count": 85,
-        "prefix": "api/v1/catalog/songs/entities/",
-        "shards": ["01", "06", "09"]
-      },
-      "index": "api/v1/catalog/songs/index.json",
       "kind": "collection",
-      "relations": {},
-      "views": {}
+      "count": 84,
+      "index": "/api/v1/songs",
+      "entity": "/api/v1/songs/{id}",
+      "views": [],
+      "relations": ["band"]
     }
   }
 }
 ```
 
-每個資源的中繼資料物件宣告 `kind`、`count`、`dependencies`、`index`，以及選用的 `entities`、`relations` 與 `views`。實體與關聯的儲存描述含有 FNV-1a 分片演算法、分片數、前綴與分片名稱。關聯中繼資料宣告 `entityCount` 與 `valueMode`（`ids` 或 `records`）；檢視中繼資料宣告自己的實體儲存、`path` 與 `shape`（`array` 或 `object`）。清單是決定有哪些目錄路由的核心 DTO。範例省略了分片列表，請使用服務回傳的完整列表。
+## GET /api/v1/songs?limit=1
+
+```json
+{
+  "items": [{ "id": "100001", "value": { "musicId": 100001 } }],
+  "total": 84,
+  "limit": 1,
+  "nextCursor": "…"
+}
+```
 
 ## 目錄批次
 

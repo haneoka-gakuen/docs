@@ -107,7 +107,7 @@ Choose **Haneoka** in the example and load its public song before resolving jack
 ```js
 import { createEmbedLoader, haneokaDataSource } from "https://haneoka.org/embed/core.js";
 const loader = createEmbedLoader({
-  source: haneokaDataSource({ resource: "songs", id: "100070" }),
+  source: haneokaDataSource({ resource: "songs", id: "100001" }),
   server: "intl", locale: "en",
 });
 const song = await loader.load();
@@ -212,4 +212,8 @@ IDs increase independently per loader; key is $data or the literal resource key.
 
 ## Optional branding helper
 
-`createHaneokaBranding(document,options={})` is exported by the hosted core facade and the package `/branding` entry. Required `document` is the host DOM Document; `corner?:"top-left"|"top-right"|"bottom-left"|"bottom-right"` defaults top-left. It returns an HTMLAnchorElement, makes no image request, and does not append itself. Append it as a translucent overlay to a positioned full-size host, preserving its48px touch target, and remove it during cleanup. The href is fixed https://haneoka.org/, target _blank with noopener; original inline SVG/48px touch target/focus are supplied. Visual embed hosts manage this helper automatically. Importing data-only core creates no DOM.
+`createHaneokaBranding(document, { corner: "top-left" })`
+
+The function returns an anchor. Append it to a positioned container. The shooting star links to [Haneoka](https://haneoka.org/). Hover over it or use Tab to reveal the site name. The 32 px mark has a 48 px touch target and takes no space away from the scene.
+
+`corner` / `top-left`, `top-right`, `bottom-left`, `bottom-right`

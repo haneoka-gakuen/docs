@@ -1,5 +1,6 @@
+import { apiBase, embedBase } from "./api-origin.js";
 import { demoText } from "./demo-text.js";
-const coreUrl = "https://haneoka.org/embed/core.js";
+const coreUrl = embedBase + "core.js";
 const exampleBase = new URL("./", import.meta.url).href;
 const languages = ["ja", "en", "zh-TW", "zh-CN", "ko"];
 const authored = { language: "fr", title: "Une promenade", background: "garden.svg", lines: [{ speaker: "Mira", text: "Bienvenue au jardin." }] };
@@ -57,16 +58,18 @@ export function install(root, { loadClient } = {}) {
       if (name === "memory") Object.assign(common, { assetsBase: exampleBase, data: authored });
       if (name === "http") common.url = new URL("promenade.json", exampleBase).href;
       if (name === "file") common.data = authored;
-      if (name === "haneoka") Object.assign(common, { resource: "songs", id: "100070", server: "intl", resourceField: "jacketUrl" });
+      if (name === "haneoka") Object.assign(common, { resource: "songs", id: "100001", server: "intl", resourceField: "jacketUrl" });
       write(common);
     } else {
-      const common = { operation: name, resource: "songs", scope: { server: "intl", locale: languages.includes(locale) ? locale : "en" }, client: { baseUrl: "https://haneoka.org/api/v1/" } };
-      if (name === "entity") common.id = "100070";
+      const common = { operation: name, resource: "songs", scope: { server: "intl", locale: languages.includes(locale) ? locale : "en" }, client: { baseUrl: apiBase } };
+      if (name === "entity") common.id = "100001";
       if (name === "page") common.scope.limit = 1;
-      if (name === "batch") common.ids = ["100001", "100070"];
+      if (name === "search") { common.query = "MyGO"; common.scope.limit = 5; }
+      if (name === "announcements") common.scope.limit = 5;
+      if (name === "batch") common.ids = ["100001", "100002"];
       if (name === "relation") Object.assign(common, { relation: "band", key: "1" });
-      if (name === "image") Object.assign(common, { id: "100070", difficulty: "expert", image: { format: "svg", height: 720, download: false } });
-      if (["get", "request", "response", "url"].includes(name)) Object.assign(common, { path: "songs/100070", request: { method: name === "response" ? "HEAD" : "GET", query: { server: "intl" } } });
+      if (name === "image") Object.assign(common, { id: "100001", difficulty: "expert", image: { format: "svg", height: 720, download: false } });
+      if (["get", "request", "response", "url"].includes(name)) Object.assign(common, { path: "songs/100001", request: { method: name === "response" ? "HEAD" : "GET", query: { server: "intl" } } });
       write(common);
     }
   };
@@ -138,6 +141,9 @@ export function install(root, { loadClient } = {}) {
         };
         let result;
         if (config.operation === "servers") result = await api.servers({ signal });
+        else if (config.operation === "catalog") result = await api.catalog(scope);
+        else if (config.operation === "search") result = await api.search(config.query, scope);
+        else if (config.operation === "announcements") result = await api.announcements(scope);
         else if (config.operation === "index") result = await api.index(config.resource, scope);
         else if (config.operation === "entity") result = await api.entity(config.resource, config.id, scope);
         else if (config.operation === "page") {
@@ -147,7 +153,7 @@ export function install(root, { loadClient } = {}) {
         else if (config.operation === "relation") result = await api.relation(config.resource, config.relation, config.key, scope);
         else if (config.operation === "image") result = api.chartImageUrl(config.id, config.difficulty, { ...config.scope, ...config.image });
         else {
-          const general = sdk.createApiClient({ baseUrl: config.client?.baseUrl ?? "https://haneoka.org/api/v1/", headers: config.client?.headers, transport });
+          const general = sdk.createApiClient({ baseUrl: config.client?.baseUrl ?? apiBase, headers: config.client?.headers, transport });
           const options = { ...config.request, signal };
           if (!["GET", "HEAD"].includes(options.method ?? "GET")) throw new TypeError("This read demo accepts GET and HEAD");
           if (config.operation === "get") result = await general.get(config.path, options);

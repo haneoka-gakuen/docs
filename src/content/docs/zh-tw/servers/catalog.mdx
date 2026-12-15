@@ -15,7 +15,7 @@ GET /api/v1/{resource}?server=jp
 GET /api/v1/{resource}/{id}?server=jp
 ```
 
-預設 server 是 `intl`。`server` query 用於選擇活動 server。這些路徑與 `/api/v1/servers/{server}/{resource}` 使用同一個 catalog handler；顯式形式用於同時需要 release 引數的 build 和 archive 工具。
+預設伺服器是 `intl`。日服使用 `server=jp`，兩種寫法都直接傳回資料。
 
 常見 resource name 包括 `songs`、`bands`、`characters`、`cards`、`stories`、`events`、`audio`、`videos` 和 `voices`。選定 catalog 才是權威來源，請使用它提供的 resource name、ID、view 和 relation，不要維護硬編碼列表。
 
@@ -68,19 +68,13 @@ GET /api/v1/{resource}/views/{view}?server=intl&limit=20
   "items": [{ "id": "100070", "value": { "musicId": 100070 } }],
   "total": 84,
   "limit": 20,
-  "nextCursor": "opaque-cursor-from-the-response",
-  "release": {
-    "schema": "haneoka-resource-release-identity-v1",
-    "server": "intl",
-    "releaseId": "r-0123456789abcdef0123",
-    "sourceId": "source-snapshot-id"
-  }
+  "nextCursor": "…"
 }
 ```
 
-示例縮略了實體欄位，實際條目與 count 來自所選 catalog。limit 為 1–100，僅傳 cursor 時預設 50。每次最多掃描 8 個實體分片，因此頁長可能小於 limit，空頁也可能仍有 nextCursor。只在 `nextCursor === null` 時結束。順序按分片和分片內 ID 字典序，不是遊戲順序或數字 ID 順序。
+`limit` 1–100
 
-用 URLSearchParams 原樣傳回 cursor。它固定第一頁 release，並繫結 server/resource/view；當前指標推進後仍繼續原快照。錯誤或不匹配的 cursor 返回 400 invalid_cursor，快照不可用返回 404 release_not_found；後者應重新讀取第一頁。只有有實體儲存的 collection/view 支援分頁。省略 limit/cursor 保留完整 index；id 批次不能與分頁混用。
+一頁可能少於 `limit` 筆，甚至是空的。只要 `nextCursor` 有值，就使用同一個伺服器、資料類型和檢視繼續讀取。`null` 表示已讀完。遇到 `invalid_cursor` 時請從第一頁重新開始。
 
 ```js
 const scope = { server: "intl", limit: "20" };
@@ -124,31 +118,22 @@ curl --fail-with-body \
 
 ## 檢視和關係
 
-<ApiTry path="/api/v1/servers/{server}/catalog" params={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} locale="zh-TW" />
+<ApiTry path="/api/v1/catalog" query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} />
 
-Catalog manifest 會為 resource 宣告可選 view 和 relation。View 是有自己 index 和 entity shape 的命名 projection：
+讀取概覽用 `index`，讀取完整資料用 `entity`，將其中的 `{id}` 替換為項目的鍵值。`views` 提供其他檢視方式，`relations` 用來一次查詢相關項目。
+
+以下分別讀取一個首頁場景與樂團 1 的所有相關樂曲。
+
+<ApiTry path="/api/v1/stories/views/home-spots/{id}" params={[{ name: "id", value: "10001" }]} />
+
+<ApiTry path="/api/v1/songs/relations/band/{id}" params={[{ name: "id", value: "1" }]} />
 
 ```http
 GET /api/v1/{resource}/views/{view}
 GET /api/v1/{resource}/views/{view}/{id}
 GET /api/v1/{resource}/views/{view}?id={id}&id={id}
-```
-
-Relation 使用 resource、relation name 和 key：
-
-```http
 GET /api/v1/{resource}/relations/{relation}/{key}
 ```
-
-Manifest 中的 `valueMode` 說明結果。`ids` relation 會展開為以 ID 為鍵的 canonical entity；`records` relation 直接返回 provider record。已宣告但沒有值的 relation key 返回 `{}`。
-
-需要這些名稱時讀取所選 server 的 manifest：
-
-```bash
-curl --fail-with-body https://haneoka.org/api/v1/servers/intl/catalog
-```
-
-Manifest 描述 resource `kind`、count、index path、entity store、view path 與 shape、relation name 和 dependencies。Storage 欄位適合 crawler；普通應用可以繼續使用直接路由。
 
 ## 對呼叫方有用的欄位語義
 
@@ -169,4 +154,4 @@ GET /api/v1/servers/{server}/{resource}
 GET /api/v1/servers/{server}/{resource}/{id}
 ```
 
-只有可重現 build 或 archive 需要固定 catalog 時，才新增 `release=r-<20 lowercase hex characters>`。[高階伺服器介面](../releases/) 介紹 release、source、media 和 storage surface。
+此寫法等同於在短網址中傳入 `server`。

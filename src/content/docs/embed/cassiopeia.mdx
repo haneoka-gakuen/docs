@@ -6,6 +6,30 @@ description: Mount a chart player with current or authored data, playback, skin 
 import DemoPlayer from "../../../components/DemoPlayer.astro";
 import DocsDisclosure from "../../../components/DocsDisclosure.astro";
 
+## Play a song by ID
+
+Pass a song ID and a difficulty. The player loads the score, music, note skin and lightweight band stage. It composes the backdrop from the stage and jacket, just like the website. Set `stage: false` for a plain background. Call `play()` from a button after `ready` resolves.
+
+```html
+<div id="chart" style="width:100%;aspect-ratio:16/9"></div>
+<button type="button" id="play" disabled>Play</button>
+<script type="module">
+  import { mountHaneokaChart } from "https://haneoka.org/embed/cassiopeia.js";
+  const play = document.querySelector("#play");
+  const player = mountHaneokaChart(document.querySelector("#chart"), {
+    server: "intl", locale: "en", songId: "100001", difficulty: "expert"
+  });
+  await player.ready;
+  play.disabled = false;
+  play.onclick = () => player.play();
+  window.addEventListener("pagehide", event => {
+    if (!event.persisted) player.dispose();
+  });
+</script>
+```
+
+<DemoPlayer kind="chart" />
+
 The [complete sample chart.json](/examples/chart.json) references the supplied [original-tone.wav](/examples/original-tone.wav). Keep both files together when downloading. The page's original diagram uses its example rendererAdapter; the public game-theme path is shown below.
 
 
@@ -40,7 +64,7 @@ The hosted module supplies the default player and its layout styles. The sample 
 <p><a href="https://haneoka.org/">Haneoka</a></p><h1>Watch a Cassiopeia chart</h1>
 <p>Keep chart.json and original-tone.wav beside this HTML for the original eight-second sample.</p>
 <button id="load-example">Load my chart.json</button>
-<label>Haneoka song ID <input id="song-id" value="100070"></label>
+<label>Haneoka song ID <input id="song-id" value="100001"></label>
 <label>Difficulty <select id="difficulty"><option>easy</option><option>normal</option><option>hard</option><option selected>expert</option><option>special</option><option>master</option></select></label>
 <button id="load-game">Load Haneoka song</button><button id="cancel" disabled>Cancel loading</button><button id="close">Close player</button>
 <p id="status" role="status" aria-live="polite">Choose a source and load it.</p>
@@ -136,14 +160,14 @@ window.addEventListener("pagehide", () => { void dispose().catch(() => {}); }, {
 
 ## 2. Load a real Haneoka song
 
-In the same HTML, keep song ID `100070` and difficulty `expert`, then click **Load Haneoka song**. After **Ready**, click **Play**. This source reads the current song, parses its returned score file and uses its returned music URL. You can change the ID to a song from [the API starter](/examples/api-start.html); the chosen difficulty must exist for that song. Close the player before switching sources.
+In the same HTML, keep song ID `100001` and difficulty `expert`, then click **Load Haneoka song**. After **Ready**, click **Play**. This source reads the current song, parses its returned score file and uses its returned music URL. You can change the ID to a song from [the API starter](/examples/api-start.html); the chosen difficulty must exist for that song. Close the player before switching sources.
 
 The source and theme are independent factories. The complete HTML uses their public browser entry:
 
 ```js
 import { mountChart, haneokaChartSource, haneokaChartTheme } from "https://haneoka.org/embed/cassiopeia.js";
 const chart = mountChart(container, {
-  source: haneokaChartSource({ songId: "100070", difficulty: "expert" }),
+  source: haneokaChartSource({ songId: "100001", difficulty: "expert" }),
   theme: haneokaChartTheme(), server: "intl", locale: "en", mode: "watch",
 });
 await chart.ready;
@@ -279,20 +303,20 @@ A small-screen page should reserve height, use touch-sized transport controls ou
 
 ## Haneoka attribution
 
-The host displays the original Haneoka icon with a transparent background and55% SVG opacity, floating at the top-left of the full-size player. It follows the player through fullscreen/theme changes and is removed on dispose. Authored content keeps its own license.
+The shooting star links to [Haneoka](https://haneoka.org/). Hover over it or use Tab to reveal the site name. The 32 px mark has a 48 px touch target and takes no space away from the scene. The badge sits below the score, clear of the input area.
 
 ## A real chart application on this page
 
 Load an original eight-second chart first. Its renderer is an authored Canvas adapter driven by Cassiopeia's actual session and MediaClock, with a generated quiet WAV Blob; it demonstrates integration, not the game's visual skin. HTTP loads [this chart JSON](/examples/chart.json), and Local JSON loads your selected File. Select Haneoka data to use the actual song source and native theme. Edit `options` before loading, then use Play/Pause/Seek/setOptions; setSkin is available for the default theme.
 
-<DemoPlayer kind="chart" />
+
 
 Only a click imports the SDK/creates the player. Another active example is disposed first. `input`, `publicSource`, `nativeTheme` and `url` are application fields that create the actual source/theme/renderer callbacks. JSON cannot encode a function; the executable adapter is in the linked example source. Five language controls retain an additional author-locale field.
 
 ```js
-import { mountChart, haneokaChartSource, haneokaChartTheme } from "https://haneoka.org/embed/r-22bfe102f7deb73f/cassiopeia.js";
+import { mountChart, haneokaChartSource, haneokaChartTheme } from "https://haneoka.org/embed/cassiopeia.js";
 const chart = mountChart(element, {
-  source: haneokaChartSource({ songId: "100070", difficulty: "expert" }),
+  source: haneokaChartSource({ songId: "100001", difficulty: "expert" }),
   theme: haneokaChartTheme(), server: "intl", locale: "en", mode: "watch",
 });
 await chart.ready;
@@ -415,4 +439,4 @@ The native asset manifest has id; source\{game,noteSkin,laneSkin,noteEffectSkin,
 
 Events: load\{event:EmbedEvent\}, state\{snapshot\}, player\{name,args:readonly unknown[]\}, error\{error\}. Forwarded default names are playing,media-playing,timeupdate,duration,judgement,skill,fever,callchange; typed payloads are defined by the underlying player. timeupdate/duration use seconds, judgement includes note/judgement/timing/diffMs/judgedAtMs/combo/maxCombo/score/scoreDelta/life. Observer failures use onListenerError. Source/transport/theme/decoder failures keep their Error objects; the embed adds no new error-code envelope. Destroy before remounting the same container.
 
-Current source uses a transparent attribution background,55% icon opacity and a48px corner touch target over the full viewport. Stable aliases adopt this behavior when the matching build is deployed. The immutable r22 player retains its earlier reserved-row layout; use its documented version semantics when explicitly pinning it.
+Import a module directly from `https://haneoka.org/embed/`. The stable entry chooses compatible dependencies automatically. Each player owns its resources until you call `dispose()`.

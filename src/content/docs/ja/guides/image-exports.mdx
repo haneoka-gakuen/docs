@@ -19,11 +19,11 @@ description: API でサイトの画像を保存する
 | ローカル・コミュニティ譜面 | `POST /api/v1/charts/image.png` |
 | Live2D／Spine | `GET / POST /api/v1/live2d/{id}/image.png` / `/api/v1/spine/{id}/image.png` |
 
-既存モデルと公式譜面は GET、合成と表示状態は POST です。本文は `{data, locale?, theme?, seed?}`。data の型は[リファレンス](/ja/reference/images/)、全フィールドは [OpenAPI](/openapi.json) を参照。[編成](/examples/team-image.json)、[ガチャ](/examples/gacha-image.json)、[履歴](/examples/history-image.json)、[スタンプ](/examples/stamp-image.json)の完全なリクエストを取得できます。編成の data.release は現在の release API から取得して固定してください。
+既存モデルと公式譜面は GET、合成と表示状態は POST です。本文は `{data, locale?, theme?, seed?}`。data の型は[リファレンス](/ja/reference/images/)、全フィールドは [OpenAPI](/openapi.json) を参照。[編成](/examples/team-image.json)、[ガチャ](/examples/gacha-image.json)、[履歴](/examples/history-image.json)、[スタンプ](/examples/stamp-image.json)の完全なリクエストを取得できます。
 
 ## モデルの撮影
 
-両モデルは server、release、表示領域の width／height、秒数 time、正規化 RGB または null の background、`transform: {offsetX, offsetY, scale}` を指定できます。サイトと同じ最大 400 万画素の撮影を行い、出力寸法は X-Haneoka-Image-Width／-Height にあります。GET は簡単な指定、POST は完全な状態です。`/api/v1/servers/{server}/live2d/{id}/image.png` と spine の形式も使えます。
+両モデルは server、表示領域の width／height、秒数 time、正規化 RGB または null の background、`transform: {offsetX, offsetY, scale}` を指定できます。サイトと同じ最大 400 万画素の撮影を行い、出力寸法は X-Haneoka-Image-Width／-Height にあります。GET は簡単な指定、POST は完全な状態です。`/api/v1/servers/{server}/live2d/{id}/image.png` と spine の形式も使えます。
 
 Live2D は motion、expression、loop、breath、blink、look、parameters、parts を指定できます。保存したポーズ JSON の parameters と parts をそのまま渡せます。Spine は animation、skin、loop、playbackRate を指定でき、time まで 60 Hz で進めます。ID、モーション名、スキンは同じサーバーのモデル詳細から取得します。既定の背景は透明です。
 
@@ -65,13 +65,12 @@ data.chart はエディターの ChartDocument、data.meta はタイトル・難
 ```js
 import { parseChartScore, requestResourceImage } from "https://haneoka.org/tools/images.js";
 const apiBase = "https://haneoka.org/api/v1/";
-const identity = await fetch(apiBase + "servers/intl/release?projection=identity").then(r => r.json());
-const song = await fetch(apiBase + `songs/100001?server=intl&release=${identity.releaseId}`).then(r => r.json());
+const song = await fetch(apiBase + `songs/100001?server=intl`).then(r => r.json());
 const difficulty = song.difficulty.find(d => d.difficultyName === "expert");
-const url = new URL(difficulty.file, apiBase); url.searchParams.set("release", identity.releaseId);
+const url = new URL(difficulty.file, apiBase);
 const chart = await parseChartScore(await fetch(url).then(r => r.text()));
 const blob = await requestResourceImage({ kind: "chart", locale: "en", data: {
-  chart, server: "intl", release: identity.releaseId, height: 720,
+  chart, server: "intl", height: 720,
   meta: { title: "100001", difficultyName: "expert", displayLevel: "?", locale: "en", stats: [] },
 } }, { apiBase });
 ```

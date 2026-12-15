@@ -1,5 +1,7 @@
 /openapi.json
   Access-Control-Allow-Origin: *
+  Access-Control-Expose-Headers: ETag, Last-Modified, Link
+  Link: <https://docs.haneoka.org/>; rel="service-doc"
   X-Content-Type-Options: nosniff
 /llms.txt
   Access-Control-Allow-Origin: *

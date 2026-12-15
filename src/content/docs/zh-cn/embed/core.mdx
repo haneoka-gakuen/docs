@@ -107,7 +107,7 @@ const storyDocument = {
 ```js
 import { createEmbedLoader, haneokaDataSource } from "https://haneoka.org/embed/core.js";
 const loader = createEmbedLoader({
-  source: haneokaDataSource({ resource: "songs", id: "100070" }),
+  source: haneokaDataSource({ resource: "songs", id: "100001" }),
   server: "intl", locale: "en",
 });
 const song = await loader.load();
@@ -210,4 +210,8 @@ EmbedHttpError(status,url) 扩展Error，带name/message/status/url。URL/base/p
 
 ## branding子入口全部参数
 
-createHaneokaBranding(document,options=\{\}) 在官方core facade和包/branding入口可用。document必填DOM Document；corner?:top-left/top-right/bottom-left/bottom-right，默认top-left。返回HTMLAnchorElement，不自动append，不请求图像。宿主在有定位的完整容器角落悬浮append，保留48px触控区域，清理时remove。链接固定为 [Haneoka](https://haneoka.org/)，_blank/noopener、原inlineSVG、48px触控与focus；可视embed自动管理，data-only core导入不碰DOM。
+`createHaneokaBranding(document, { corner: "top-left" })`
+
+函数返回一个链接元素，把它放入已定位的容器即可。 点击流星图标可以打开 [Haneoka](https://haneoka.org/)。鼠标悬停或用 Tab 键选中时会显示站名。图标宽 32 像素，触摸区域为 48 像素，画面大小保持不变。
+
+`corner` / `top-left`, `top-right`, `bottom-left`, `bottom-right`

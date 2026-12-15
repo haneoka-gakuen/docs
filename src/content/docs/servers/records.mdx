@@ -1,10 +1,10 @@
 ---
-title: Game records
-description: Rankings, Arena boards and player profiles, read from Haneoka's own official snapshots.
+title: Rankings and history
+description: Read song rankings, event scores and Arena standings by game region.
 ---
 import ApiTry from "../../../components/ApiTry.astro";
 
-Game records are snapshots of the official game, collected by Haneoka's own account pool. Every read is public and needs no key.
+Read song rankings, event scores and Arena standings by game region.
 
 Requests use a **region**, because each one is a separate game server:
 
@@ -25,7 +25,7 @@ Data is read from stored snapshots, so a request never waits on the game. When s
 { "error": { "kind": "pending", "retryAfter": 30 } }
 ```
 
-Wait `retryAfter` seconds, then repeat the same request. Most reads complete within a few minutes.
+When `retryAfter` is a number, wait at least that many seconds. If it is null or absent, show that the data is unavailable and let the reader retry later.
 
 ## Current event
 
@@ -47,7 +47,7 @@ GET /api/v1/game/records/{region}/events/{eventId}/challenges/{challengeId}/late
 | --- | --- |
 | `rows[].rank`, `tied` | Position, and whether another row shares it |
 | `rows[].scoreExact` | Score as a decimal string. Use it for totals past 2^53 |
-| `rows[].profileId` | Pass to the player endpoint |
+| `rows[].profileId` | Player ID for searches within a leaderboard |
 | `rows[].profileCard` | Name card, or `null` |
 | `rows[].cards` | The five deck slots: member and Snapshot IDs with growth |
 | `observedAtMs`, `stale` | When it was collected, and whether it is overdue |
@@ -92,25 +92,50 @@ Looks for an in-game ID among the top `searchedTo` ranks. `row` is `null` when t
 
 <ApiTry path="/api/v1/game/records/{region}/arena/seasons/{seasonId}/leagues/{bandId}/search" params={[{ name: "region", value: "jp", options: ["jp", "tw", "en", "kr"] }, { name: "seasonId", value: "1" }, { name: "bandId", value: "1" }]} query={[{ name: "profileId", value: "59231009908" }]} />
 
-## Players
+## Rank history
 
-A public profile by the ID shown in the game.
+<ApiTry path="/api/v1/game/records/{region}/events/archive" params={[{ name: "region", value: "en", options: ["jp", "tw", "en", "kr"] }]} />
 
-<ApiTry path="/api/v1/game/records/{region}/players/{profileId}" params={[{ name: "region", value: "jp", options: ["jp", "tw", "en", "kr"] }, { name: "profileId", value: "59231009908" }]} image="profile.profileCard.thumbnailUrls.0" />
+Choose one `rank` or set `milestones=1` for ranks 1 through 10, then 20 through 100 in steps of ten. The total and challenge boards accept ranks 1–100. The points board also supports lower placements. Pass `nextBefore` as `before` for older samples. Times are Unix milliseconds. Exact scores are decimal strings.
 
-The first read of a player may answer `pending`. Records refresh after six hours.
+<ApiTry path="/api/v2/game/records/{region}/events/{eventId}/total/timeline" params={[{ name: "region", value: "en", options: ["jp", "tw", "en", "kr"] }, { name: "eventId", value: "1" }]} query={[{ name: "rank", value: "10" }]} />
 
-`profileCard.pages[].downloadUrl` gives a PNG download for each page of the card.
-
-## In JavaScript
-
-```js
-import { createGameClient } from "https://haneoka.org/tools/api-client.js";
-
-const game = createGameClient({ region: "jp" });
-const { event } = await game.currentEvent();
-const board = await game.eventRanking(event.id);
-for (const row of board.rows.slice(0, 3)) console.log(row.rank, row.name, row.scoreExact);
+```http
+GET /api/v2/game/records/{region}/status
+GET /api/v2/game/records/{region}/events/{eventId}/total/timeline?rank=10
+GET /api/v2/game/records/{region}/events/{eventId}/points/timeline?rank=500
+GET /api/v2/game/records/{region}/events/{eventId}/challenges/{challengeId}/timeline?milestones=1
+GET /api/v1/game/records/{region}/arena/seasons/{seasonId}/leagues/{bandId}/timeline
 ```
 
-The client also has `profile`, `songRanking`, `challengeRanking` and `arenaRanking`.
+## Player information
+
+Use `profileId` to search a points or Arena board. Read `profileCard` on a ranking row when available. The standalone profile endpoint is disabled and returns 404.
+
+## JavaScript
+
+```js
+import { createGameClient } from "https://haneoka.org/embed/api-client.js";
+const game = createGameClient({ region: "en" });
+const { event } = await game.currentEvent();
+if (event?.totalRankingEnabled) {
+  const top = await game.eventRanking(event.id);
+  for (const row of top.rows.slice(0, 3)) console.log(row.name, row.scoreExact ?? row.score);
+  const trend = await game.timeline(event.id, { rank: 10 });
+  console.log(trend.samples);
+}
+```
+
+| SDK | HTTP |
+| --- | --- |
+| `events()` | `events/archive` |
+| `status()` | `v2 …/status` |
+| `songRanking(musicId)` | `songs/{musicId}/ranking` |
+| `challengeRanking(eventId, challengeId)` | `events/{eventId}/challenges/{challengeId}/latest` |
+| `eventPoints(eventId, start)` | `events/{eventId}/points/ranking` |
+| `eventPointSearch(eventId, query)` | `events/{eventId}/points/search` |
+| `arenaRanking(seasonId, bandId, start)` | `…/leagues/{bandId}/ranking` |
+| `arenaSearch(seasonId, bandId, query)` | `…/leagues/{bandId}/search` |
+| `arenaPopulation(seasonId, bandId, thresholds)` | `…/leagues/{bandId}/population` |
+| `arenaTimeline(seasonId, bandId)` | `…/leagues/{bandId}/timeline` |
+| `milestones(eventId, { board: "points" })` | `v2 …/points/timeline?milestones=1` |

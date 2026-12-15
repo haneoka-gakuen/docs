@@ -1,28 +1,26 @@
 ---
-title: Source metadata
-description: Inspect published source metadata for archives and build tooling.
+title: Find media files
+description: Most records already include usable image or audio paths. For a specific asset, find its name in the tree and request that path. Each entry in outputs includes a URL and the available file details.
 ---
 import ApiTry from "../../../components/ApiTry.astro";
 
-Source records are an advanced, release-scoped view of the published game data. Ordinary applications can stay on the current resource aliases and the media paths returned by their DTOs.
-
-## Source tree
-
-<ApiTry path="/api/v1/servers/{server}/sources/tree" params={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} />
+Most records already include usable image or audio paths. For a specific asset, find its name in the tree and request that path. Each entry in outputs includes a URL and the available file details.
 
 ```http
 GET /api/v1/servers/{server}/sources/tree
-```
-
-Returns the release's source index tree as JSON. Use the returned paths with the source-record route.
-
-## Source record
-
-```http
 GET /api/v1/servers/{server}/sources/Assets/{path}
 GET /api/v1/servers/{server}/sources/Packages/{path}
 ```
 
-The source path begins with `Assets/` or `Packages/` and is resolved through the release index. A source record is a JSON DTO published by the current release and may contain importer metadata, asset relationships, or source-specific fields.
+<ApiTry path="/api/v1/servers/intl/sources/Assets/AddressableResources/Image/Jacket/jkt_001_100001.png" image="outputs.0.url" />
 
-The `sourceId` in release identity and response headers identifies the source snapshot. The source tree and source DTOs are read-only and public; they do not expose authenticated account data.
+```js
+const origin = "https://haneoka.org";
+const name = "Assets/AddressableResources/Image/Jacket/jkt_001_100001.png";
+const key = name.split("/").map(encodeURIComponent).join("/");
+const response = await fetch(origin + "/api/v1/servers/intl/sources/" + key);
+if (!response.ok) throw new Error("HTTP " + response.status);
+for (const file of (await response.json()).outputs) {
+  console.log(file.type, file.bytes, new URL(file.url, origin).href);
+}
+```

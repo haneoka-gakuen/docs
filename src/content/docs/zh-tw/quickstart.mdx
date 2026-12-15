@@ -1,58 +1,62 @@
 ---
-title: 快速開始
-description: 發出第一個請求，然後讀取列表並顯示圖片。
+title: 快速上手
+description: 只要一次請求，就能在自己的網站讀取遊戲資料。下方範例都可以直接執行。
 ---
 import ApiTry from "../../../components/ApiTry.astro";
 
-API 是公開的，不需要金鑰。本頁所有示例都可以直接執行。
+只要一次請求，就能在自己的網站讀取遊戲資料。下方範例都可以直接執行。
 
-## 1. 讀取一首歌
+## 讀取一首樂曲
 
-<ApiTry locale="zh-TW" path="/api/v1/songs/{id}" params={[{ name: "id", value: "100091" }]} query={[{ name: "server", value: "jp", options: ["jp", "intl"] }]} image="jacketUrl" />
+公開資料不需要登入或申請金鑰。預設讀取國際服 `intl`，日服加上 `?server=jp`。之後查詢這首歌時使用 `musicId`，顯示封面時請將 `jacketUrl` 和羽丘網域組成完整網址。
 
-`server` 選擇資料目錄：`jp`，或代表 Global 的 `intl`（預設）。文字欄位是陣列，順序為日語、英語、繁體中文、簡體中文、韓語。空字串表示該語言還沒有文字。
+<ApiTry path="/api/v1/songs/{id}" params={[{ name: "id", value: "100001" }]} query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} image="jacketUrl" />
 
-## 2. 讀取列表
-
-<ApiTry locale="zh-TW" path="/api/v1/songs" query={[{ name: "server", value: "jp", options: ["jp", "intl"] }, { name: "limit", value: "3" }]} />
-
-列表返回 `items`，還有更多內容時附帶 `nextCursor`。把它作為 `cursor` 傳回即可讀取下一頁：
-
-```js
-const base = "https://haneoka.org/api/v1/songs?server=jp&limit=100";
-const songs = [];
-let cursor = null;
-
-do {
-  const url = cursor ? `${base}&cursor=${encodeURIComponent(cursor)}` : base;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const page = await response.json();
-  songs.push(...page.items);
-  cursor = page.nextCursor;
-} while (cursor);
-
-console.log(songs.length);
+```sh
+curl -fsS https://haneoka.org/api/v1/songs/100001
 ```
 
-## 3. 顯示在頁面上
+## 依 ID 批次讀取卡片
 
-圖片欄位是 haneoka.org 上的路徑，使用時要加上域名，並設定 `referrerpolicy="no-referrer"`：檔案會拒絕來源為其他網站的請求。
+重複傳入 `id`，一次最多查詢 100 筆。`items` 依 ID 存放找到的卡片，`missing` 列出找不到的 ID。
+
+<ApiTry path="/api/v1/cards?id=1&id=2" />
+
+## 顯示封面
 
 ```html
-<img id="jacket" alt="" width="240" height="240" referrerpolicy="no-referrer">
-<h1 id="title"></h1>
+<img id="jacket" width="240" height="240" alt="" referrerpolicy="no-referrer" />
 <script type="module">
   const origin = "https://haneoka.org";
-  const song = await (await fetch(`${origin}/api/v1/songs/100091?server=jp`)).json();
-  document.querySelector("#title").textContent = song.musicTitle[0];
-  document.querySelector("#jacket").src = origin + song.jacketUrl;
+  const response = await fetch(origin + "/api/v1/songs/100001", { credentials: "omit" });
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  const song = await response.json();
+  const cover = document.querySelector("#jacket");
+  cover.alt = song.musicTitle[2] || song.musicTitle.find(Boolean) || "";
+  cover.src = new URL(song.jacketUrl, origin).href;
 </script>
 ```
 
-## 下一步
+## 尋找更多資料
 
-- 在整個目錄中[搜尋](/zh-tw/servers/search/)
-- 讀取各區服的[排行榜和玩家](/zh-tw/servers/records/)
-- [處理錯誤](/zh-tw/errors/)和重試
-- 用 [JavaScript 客戶端](/zh-tw/servers/client/)代替 `fetch`
+`resources` 會列出各類資料的數量、索引網址、詳細資料網址範本、檢視及關聯。可直接使用回傳的網址，也能讓 SDK 逐頁讀取。
+
+<ApiTry path="/api/v1/catalog" query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} />
+
+```js
+import { createHaneokaClient } from "https://haneoka.org/embed/api-client.js";
+
+const api = createHaneokaClient({ server: "intl", locale: "zh-TW" });
+for await (const page of api.pages("songs", { limit: 20 })) {
+  for (const { id, value } of page.items) console.log(id, value.musicTitle);
+}
+```
+
+## 接下來
+
+- [伺服器與語言](/zh-tw/servers/releases/)
+- [公開資料與跨來源存取](/zh-tw/conventions/)
+- [排行榜與歷史紀錄](/zh-tw/servers/records/)
+- [JavaScript 用戶端](/zh-tw/servers/client/)
+- [嵌入播放器](/zh-tw/embed/)
+- [OpenAPI 3.1](/openapi.json)

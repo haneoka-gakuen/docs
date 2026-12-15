@@ -19,11 +19,11 @@ Every image saved by the website has an HTTP route. Raw artwork uses the catalog
 | Local or community chart | `POST /api/v1/charts/image.png` |
 | Live2D / Spine | `GET / POST /api/v1/live2d/{id}/image.png` / `/api/v1/spine/{id}/image.png` |
 
-Use GET for an existing model or official chart. Use POST for a composition or a viewer state. Every POST body is `{data, locale?, theme?, seed?}`. `data` follows the named model in the [reference](/reference/images/); all nested fields are in [OpenAPI](/openapi.json). Download complete [team](/examples/team-image.json), [recruitment simulation](/examples/gacha-image.json), [history](/examples/history-image.json) and [stamp](/examples/stamp-image.json) requests. Resolve the current release before pinning `data.release` in a team recipe.
+Use GET for an existing model or official chart. Use POST for a composition or a viewer state. Every POST body is `{data, locale?, theme?, seed?}`. `data` follows the named model in the [reference](/reference/images/); all nested fields are in [OpenAPI](/openapi.json). Download complete [team](/examples/team-image.json), [recruitment simulation](/examples/gacha-image.json), [history](/examples/history-image.json) and [stamp](/examples/stamp-image.json) requests.
 
 ## Model captures
 
-Both models accept `server`, `release`, viewport `width`/`height`, `time` in seconds, `background` as normalized RGB or null, and `transform: {offsetX, offsetY, scale}`. Capture uses the same supersampling as the website, up to 4 million pixels. Read `X-Haneoka-Image-Width` and `-Height` for output dimensions. GET supports the simple options; POST also accepts the full state. The scoped form `/api/v1/servers/{server}/live2d/{id}/image.png` (or spine) is also available.
+Both models accept `server`, viewport `width`/`height`, `time` in seconds, `background` as normalized RGB or null, and `transform: {offsetX, offsetY, scale}`. Capture uses the same supersampling as the website, up to 4 million pixels. Read `X-Haneoka-Image-Width` and `-Height` for output dimensions. GET supports the simple options; POST also accepts the full state. The scoped form `/api/v1/servers/{server}/live2d/{id}/image.png` (or spine) is also available.
 
 Live2D supports `motion`, `expression`, `loop`, `breath`, `blink`, `look`, `parameters` and `parts`. Pass `parameters` and `parts` from the website’s exported pose JSON to capture that pose. Spine supports `animation`, `skin`, `loop` and `playbackRate`; `time` advances the selected animation at 60 Hz. Model IDs, motion names and skins come from the matching model entity. The default background is transparent.
 
@@ -65,13 +65,12 @@ Pass the editor’s `ChartDocument` as `data.chart`, and the title, difficulty a
 ```js
 import { parseChartScore, requestResourceImage } from "https://haneoka.org/tools/images.js";
 const apiBase = "https://haneoka.org/api/v1/";
-const identity = await fetch(apiBase + "servers/intl/release?projection=identity").then(r => r.json());
-const song = await fetch(apiBase + `songs/100001?server=intl&release=${identity.releaseId}`).then(r => r.json());
+const song = await fetch(apiBase + `songs/100001?server=intl`).then(r => r.json());
 const difficulty = song.difficulty.find(d => d.difficultyName === "expert");
-const url = new URL(difficulty.file, apiBase); url.searchParams.set("release", identity.releaseId);
+const url = new URL(difficulty.file, apiBase);
 const chart = await parseChartScore(await fetch(url).then(r => r.text()));
 const blob = await requestResourceImage({ kind: "chart", locale: "en", data: {
-  chart, server: "intl", release: identity.releaseId, height: 720,
+  chart, server: "intl", height: 720,
   meta: { title: "100001", difficultyName: "expert", displayLevel: "?", locale: "en", stats: [] },
 } }, { apiBase });
 ```

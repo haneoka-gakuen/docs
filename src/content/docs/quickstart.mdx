@@ -1,58 +1,62 @@
 ---
-title: Quickstart
-description: Make your first request, then read a list and show an image.
+title: Get started
+description: Read game data from your own site with a single request. You can try the same requests here.
 ---
 import ApiTry from "../../components/ApiTry.astro";
 
-The API is public and needs no key. Every example here runs on this page.
+Read game data from your own site with a single request. You can try the same requests here.
 
-## 1. Read one song
+## Read one song
 
-<ApiTry path="/api/v1/songs/{id}" params={[{ name: "id", value: "100091" }]} query={[{ name: "server", value: "jp", options: ["jp", "intl"] }]} image="jacketUrl" />
+Public reads require no account or API key. The default catalog is `intl`. Use `?server=jp` for Japan. Keep `musicId` for later lookups and resolve `jacketUrl` against the site origin.
 
-`server` chooses the catalog: `jp`, or `intl` for Global, which is the default. Text fields are arrays in the order Japanese, English, Traditional Chinese, Simplified Chinese, Korean. An empty string means that language has no text yet.
+<ApiTry path="/api/v1/songs/{id}" params={[{ name: "id", value: "100001" }]} query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} image="jacketUrl" />
 
-## 2. Read a list
-
-<ApiTry path="/api/v1/songs" query={[{ name: "server", value: "jp", options: ["jp", "intl"] }, { name: "limit", value: "3" }]} />
-
-Lists return `items`, plus `nextCursor` while there is more. Pass it back as `cursor` for the next page:
-
-```js
-const base = "https://haneoka.org/api/v1/songs?server=jp&limit=100";
-const songs = [];
-let cursor = null;
-
-do {
-  const url = cursor ? `${base}&cursor=${encodeURIComponent(cursor)}` : base;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const page = await response.json();
-  songs.push(...page.items);
-  cursor = page.nextCursor;
-} while (cursor);
-
-console.log(songs.length);
+```sh
+curl -fsS https://haneoka.org/api/v1/songs/100001
 ```
 
-## 3. Show it on a page
+## Get cards by ID
 
-Image fields are paths on haneoka.org. Add the origin to use them, and set `referrerpolicy="no-referrer"`: files refuse requests that name another site as the referrer.
+Repeat `id` up to 100 times. Read matching cards from `items` and check `missing` for IDs that did not return a card.
+
+<ApiTry path="/api/v1/cards?id=1&id=2" />
+
+## Show a cover
 
 ```html
-<img id="jacket" alt="" width="240" height="240" referrerpolicy="no-referrer">
-<h1 id="title"></h1>
+<img id="jacket" width="240" height="240" alt="" referrerpolicy="no-referrer" />
 <script type="module">
   const origin = "https://haneoka.org";
-  const song = await (await fetch(`${origin}/api/v1/songs/100091?server=jp`)).json();
-  document.querySelector("#title").textContent = song.musicTitle[0];
-  document.querySelector("#jacket").src = origin + song.jacketUrl;
+  const response = await fetch(origin + "/api/v1/songs/100001", { credentials: "omit" });
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  const song = await response.json();
+  const cover = document.querySelector("#jacket");
+  cover.alt = song.musicTitle[1] || song.musicTitle.find(Boolean) || "";
+  cover.src = new URL(song.jacketUrl, origin).href;
 </script>
 ```
 
-## Next
+## Explore the catalog
 
-- [Search](/servers/search/) across the whole catalog
-- Read [rankings and players](/servers/records/) from each region
-- [Handle errors](/errors/) and retries
-- Use the [JavaScript client](/servers/client/) instead of `fetch`
+`resources` lists each available collection with its count, index, entity URL template, views and relations. Follow the returned paths or use the SDK to page through a collection.
+
+<ApiTry path="/api/v1/catalog" query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} />
+
+```js
+import { createHaneokaClient } from "https://haneoka.org/embed/api-client.js";
+
+const api = createHaneokaClient({ server: "intl", locale: "en" });
+for await (const page of api.pages("songs", { limit: 20 })) {
+  for (const { id, value } of page.items) console.log(id, value.musicTitle);
+}
+```
+
+## Continue
+
+- [Servers and language](/servers/releases/)
+- [Public data and CORS](/conventions/)
+- [Rankings and history](/servers/records/)
+- [JavaScript client](/servers/client/)
+- [Embedded players](/embed/)
+- [OpenAPI 3.1](/openapi.json)

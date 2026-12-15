@@ -22,7 +22,7 @@ Haneoka 的嵌入元件直接掛載到你提供的 DOM 容器。Vega 播放劇�
 
 ## 分發狀態與開發者安裝
 
-無需本地構建的官方瀏覽器模組已託管在 `https://haneoka.org/embed/{core,vega,cassiopeia,home-spot,vega-theme}.js`。可固定已釋出 `/embed/r-22bfe102f7deb73f/`，或按實際 manifest 選擇後續已驗證版本。[倉庫](https://github.com/haneoka-gakuen/haneoka/tree/main/packages) 提供原始碼，SDK chunks/assets 在部署時正常生成；npm 是獨立釋出步驟。下文自託管 CDN 路徑由宿主選擇。
+從 `https://haneoka.org/embed/` 直接匯入模組。入口會自動載入相容的相依套件。離開頁面時呼叫 `dispose()` 釋放播放器資源。
 
 下面的自託管步驟面向自行構建原始碼的開發者。完整工具鏈使用 Node.js 24 或更新版本。先從原始碼 workspace 構建、打包所需元件，再將自己生成的 embed、core 與渲染 peer 本地包安裝到應用。下列 vendor 檔案是待替換的本地產物路徑，不是已提供的公眾下載：
 
@@ -122,6 +122,6 @@ export default defineConfig({
 
 HTTP 檔案和資源預設 `mode: cors`、`credentials: omit`。資料與素材伺服器應允許宿主來源。HTTP JSON 的相對路徑基於檔案目錄；記憶體、本地檔案需要 `assetsBase` 或 resolver。圖片、音訊和模型 provider 的原生載入器有各自的傳輸要求，見對應元件頁。
 
-Vega、Cassiopeia 與 Home Spot 預設顯示 Haneoka 原圖示與 [haneoka.org](https://haneoka.org/) 連結。當前宿主使用半透明角落懸浮，不佔單獨一行或縮小畫面。署名位於宿主層，作者保留自己的劇情和素材權利；Home Spot 署名在 canvas 與 PNG 內容之外。資料 core 本身沒有 UI，自定義可視宿主可以透過 `/branding` 子入口建立並管理署名 anchor。
+點選流星圖示可開啟 [Haneoka](https://haneoka.org/)。滑鼠停留或以 Tab 鍵選取時會顯示站名。圖示寬 32 像素，觸控區域為 48 像素，畫面大小維持不變。
 
 接著閱讀 [資料來源](./core/)、[Vega](./vega/)、[Cassiopeia](./cassiopeia/) 和 [Home Spot](./home-spot/)。

@@ -21,48 +21,36 @@ description: API 전체에서 쓰는 안정된 응답 엔벌로프와 식별자 
 
 분기에 쓸 값은 `code`입니다. `message`는 명확성을 위해 바뀔 수 있습니다. `requestId`는 선택이며, 있으면 지원 요청에 포함하세요.
 
-## 릴리스 식별자(고급)
+## GET /api/v1/catalog
+
+목록은 index 주소를, 한 항목은 entity 주소 형식을 사용하세요. views와 relations는 지원하는 이름의 목록입니다. 단일 문서에는 entity가 없을 수 있습니다.
 
 ```json
 {
-  "schema": "haneoka-resource-release-identity-v1",
-  "server": "server-slug-from-registry",
-  "releaseId": "r-0123456789abcdef0123",
-  "sourceId": "source-snapshot-id"
-}
-```
-
-표시된 값은 필드의 역할을 설명합니다. 이후 요청에는 서비스가 반환한 ID를 쓰세요.
-
-## 카탈로그 매니페스트
-
-```json
-{
-  "schema": "haneoka-catalog-storage-v2",
-  "server": "server-slug",
-  "sourceId": "source-snapshot-id",
-  "summary": "api/v1/catalog/summary.json",
-  "partition": { "algorithm": "fnv1a32-mod-256", "shards": 256 },
+  "server": "intl",
   "resources": {
     "songs": {
-      "count": 85,
-      "dependencies": ["bands", "items", "song-meta", "videos"],
-      "entities": {
-        "algorithm": "fnv1a32-mod-256",
-        "count": 85,
-        "prefix": "api/v1/catalog/songs/entities/",
-        "shards": ["01", "06", "09"]
-      },
-      "index": "api/v1/catalog/songs/index.json",
       "kind": "collection",
-      "relations": {},
-      "views": {}
+      "count": 84,
+      "index": "/api/v1/songs",
+      "entity": "/api/v1/songs/{id}",
+      "views": [],
+      "relations": ["band"]
     }
   }
 }
 ```
 
-리소스 메타데이터 객체마다 `kind`, `count`, `dependencies`, `index`, 선택 항목 `entities`, `relations`, `views`를 선언합니다. 엔티티와 관계의 저장소 기술자에는 FNV-1a 샤드 방식, 샤드 수, 접두사, 샤드 이름이 들어 있습니다. 관계 메타데이터는 `entityCount`와 `valueMode`(`ids` 또는 `records`)를, 뷰 메타데이터는 자체 엔티티 저장소, `path`, `shape`(`array` 또는 `object`)를 선언합니다. 매니페스트는 어떤 카탈로그 라우트가 있는지 정하는 중심 DTO입니다. 예제는 샤드 목록을 줄였으니 서비스가 반환하는 전체 목록을 쓰세요.
+## GET /api/v1/songs?limit=1
+
+```json
+{
+  "items": [{ "id": "100001", "value": { "musicId": 100001 } }],
+  "total": 84,
+  "limit": 1,
+  "nextCursor": "…"
+}
+```
 
 ## 카탈로그 배치
 

@@ -16,9 +16,22 @@ GET /api/v1/{resource}/views/{view}/{id}
 GET /api/v1/{resource}/relations/{relation}/{key}
 ```
 
-これらのルートは既定で現在の `intl` サーバーを使います。別の有効なサーバーを選ぶには `?server=jp` など、`GET /api/v1/releases` が返すスラッグを付けます。明示的な `/api/v1/servers/{server}/...` の形は同じカタログ処理に届き、再現可能なビルドで使う `release` オプションが加わります。
+短い URL から国際版の最新データを1回のリクエストで取得できます。日本版は `?server=jp` を追加してください。利用できる種類とビューは[データ一覧](/ja/servers/catalog/)で確認できます。
 
-`resource`、`id`、`view`、`relation`、`key` はデータで決まる値です。ルートを組み立てる前にカタログマニフェストか索引のレスポンスを読んでください。`releases`、`servers`、`account`、`me`、`community`、`garupa` などの最上位グループは独自の API ルートを持ち、カタログのリソース名ではありません。動的な各セグメントは URL エンコードし、`/` は文書化されたルートがパスを受け付ける箇所でだけそのまま残してください。
+## 別ドメインからの呼び出し
+
+公開データ、ランキング、画像や音声はどのサイトからでも取得できます。`credentials: "omit"` を指定します。通常の GET はそのままデータを取得します。JSON の POST、Authorization や If-None-Match を付けた場合は先に OPTIONS が送られることがあります。OPTIONS に本文はありません。
+
+```js
+const response = await fetch("https://haneoka.org/api/v1/cards/1", {
+  credentials: "omit",
+});
+if (!response.ok) throw new Error("HTTP " + response.status);
+const tag = response.headers.get("ETag");
+const card = await response.json();
+```
+
+ユーザーの許可が必要な情報には専用の[トークン](/ja/guides/team-data/)を使います。ログイン用 Cookie は羽丘のサイト内でのみ使用します。公開ページに個人用トークンを埋め込まないでください。
 
 直接ルートを試す:
 
@@ -35,13 +48,11 @@ API はプロバイダーの DTO に共通の `id`、`title`、`data` ラッパ�
 | ヘッダー | 意味 |
 | --- | --- |
 | `X-Request-Id` | エラーや診断報告のための相関 ID。 |
-| `X-Haneoka-Release-Id` | サーバー単位のレスポンスを返した現在のリリース。 |
-| `X-Haneoka-Source-Id` | そのリリースに対応するソースのスナップショット。 |
 | `ETag` | 条件付きリクエストのための表現の検証子。 |
 | `Cache-Control` | サービスが選んだ鮮度と再検証の方針。 |
 | `Content-Range` | 返したバイト範囲、または満たせない範囲の `bytes */size`。 |
 
-現在のエイリアスは、サービスが新しいカタログを公開すると変わります。利用者がどのデータを見たかを説明する必要がある場合は、キャッシュのエントリーと一緒にリリースヘッダーを保存してください。安定した再現が必要なアプリケーションは明示的な `release` リクエストに切り替えられます。その手順は上級者向けのリリースのページにあります。
+ETag は同じ URL と言語でのみ使います。304 が返ったら保存済みの本文を使い、ETag がなければ再取得してください。
 
 ## バッチ、ビュー、リレーション
 
@@ -53,7 +64,7 @@ GET /api/v1/songs?id=100001&id=100002
 
 カタログのバッチは `{ "items": { ... }, "missing": [ ... ] }` を返します。サービスはキャッシュキーのために ID を並べ替えて重複を除きます。見つからない ID はその ID に対する結果であり、リクエストの失敗ではありません。
 
-カタログマニフェストは各リソースのビューとリレーションを宣言します。ビューは独自の索引とエンティティの形を持ちます。リレーションは、ID をキーにした正規のエンティティ（`valueMode: "ids"`）か、プロバイダーのレコード（`valueMode: "records"`）を返します。マニフェストの名前と形に従ってください。値はリソースによって異なります。
+`GET /api/v1/catalog` の `resources[name].views` と `resources[name].relations` からルートを選べます。
 
 ## キャッシュとメディア
 

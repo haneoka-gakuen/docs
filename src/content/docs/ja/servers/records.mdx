@@ -1,10 +1,10 @@
 ---
-title: ゲーム記録
-description: Haneoka が公式から収集したランキング、激奏アリーナ、プレイヤー情報。
+title: ランキングと履歴
+description: 楽曲、イベント、激奏アリーナのランキングを地域別に取得できます。
 ---
 import ApiTry from "../../../../components/ApiTry.astro";
 
-ゲーム記録は公式ゲームのスナップショットで、Haneoka のアカウントプールが収集します。読み取りはすべて公開で、キーは不要です。
+楽曲、イベント、激奏アリーナのランキングを地域別に取得できます。
 
 各地域は別々のゲームサーバーなので、リクエストには **region** を使います。
 
@@ -25,7 +25,7 @@ import ApiTry from "../../../../components/ApiTry.astro";
 { "error": { "kind": "pending", "retryAfter": 30 } }
 ```
 
-`retryAfter` 秒待ってから同じリクエストを送ってください。多くは数分以内に完了します。
+`retryAfter` が数値なら、その秒数以上待ってください。値が null または未指定の場合は、現在取得できないことを表示して手動で再試行できるようにします。
 
 ## 現在のイベント
 
@@ -77,16 +77,50 @@ import ApiTry from "../../../../components/ApiTry.astro";
 
 <ApiTry path="/api/v1/game/records/{region}/arena/seasons/{seasonId}/leagues/{bandId}/search" params={[{ name: "region", value: "jp", options: ["jp", "tw", "en", "kr"] }, { name: "seasonId", value: "1" }, { name: "bandId", value: "1" }]} query={[{ name: "profileId", value: "59231009908" }]} locale="ja" />
 
-## プレイヤー
+## 順位ごとの推移
 
-ゲーム内に表示される ID で公開プロフィールを読みます。
+<ApiTry path="/api/v1/game/records/{region}/events/archive" params={[{ name: "region", value: "jp", options: ["jp", "tw", "en", "kr"] }]} />
 
-<ApiTry path="/api/v1/game/records/{region}/players/{profileId}" params={[{ name: "region", value: "jp", options: ["jp", "tw", "en", "kr"] }, { name: "profileId", value: "59231009908" }]} image="profile.profileCard.thumbnailUrls.0" locale="ja" />
+`rank` で順位を1つ指定するか、`milestones=1` で1～10位と20位から100位までの10位刻みのスコアを取得します。総合と課題曲は100位まで、ポイントは101位以降も指定できます。過去のデータは `nextBefore` を `before` に指定します。時刻は Unix ミリ秒、スコアは10進文字列です。
 
-初回は `pending` を返すことがあります。記録は 6 時間後に更新されます。
+<ApiTry path="/api/v2/game/records/{region}/events/{eventId}/total/timeline" params={[{ name: "region", value: "jp", options: ["jp", "tw", "en", "kr"] }, { name: "eventId", value: "1" }]} query={[{ name: "rank", value: "10" }]} />
 
-## JavaScript で
-
-```json
-{ "error": { "kind": "pending", "retryAfter": 30 } }
+```http
+GET /api/v2/game/records/{region}/status
+GET /api/v2/game/records/{region}/events/{eventId}/total/timeline?rank=10
+GET /api/v2/game/records/{region}/events/{eventId}/points/timeline?rank=500
+GET /api/v2/game/records/{region}/events/{eventId}/challenges/{challengeId}/timeline?milestones=1
+GET /api/v1/game/records/{region}/arena/seasons/{seasonId}/leagues/{bandId}/timeline
 ```
+
+## プレイヤー情報
+
+ポイントや激奏アリーナのランキング内で `profileId` を検索できます。名刺は各行の `profileCard` にある場合だけ表示します。個別プロフィール API は停止中で 404 を返します。
+
+## JavaScript
+
+```js
+import { createGameClient } from "https://haneoka.org/embed/api-client.js";
+const game = createGameClient({ region: "jp" });
+const { event } = await game.currentEvent();
+if (event?.totalRankingEnabled) {
+  const top = await game.eventRanking(event.id);
+  for (const row of top.rows.slice(0, 3)) console.log(row.name, row.scoreExact ?? row.score);
+  const trend = await game.timeline(event.id, { rank: 10 });
+  console.log(trend.samples);
+}
+```
+
+| SDK | HTTP |
+| --- | --- |
+| `events()` | `events/archive` |
+| `status()` | `v2 …/status` |
+| `songRanking(musicId)` | `songs/{musicId}/ranking` |
+| `challengeRanking(eventId, challengeId)` | `events/{eventId}/challenges/{challengeId}/latest` |
+| `eventPoints(eventId, start)` | `events/{eventId}/points/ranking` |
+| `eventPointSearch(eventId, query)` | `events/{eventId}/points/search` |
+| `arenaRanking(seasonId, bandId, start)` | `…/leagues/{bandId}/ranking` |
+| `arenaSearch(seasonId, bandId, query)` | `…/leagues/{bandId}/search` |
+| `arenaPopulation(seasonId, bandId, thresholds)` | `…/leagues/{bandId}/population` |
+| `arenaTimeline(seasonId, bandId)` | `…/leagues/{bandId}/timeline` |
+| `milestones(eventId, { board: "points" })` | `v2 …/points/timeline?milestones=1` |

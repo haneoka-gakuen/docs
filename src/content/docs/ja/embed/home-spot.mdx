@@ -6,6 +6,8 @@ description: Three/Spine のシーンをマウントし、自前のリソース�
 import DemoHomeSpot from "../../../../components/DemoHomeSpot.astro";
 
 
+
+`/api/v1/stories/views/home-spots/10001` から該当するシーンだけを取得します。[シーン一覧](https://haneoka.org/api/v1/stories/views/home-spots)から `spine` を含む ID を選びます。
 `@haneoka/embed-home-spot` は、Web サイトのコンテナーの中に Three/Spine のシーンをマウントします。自作のシーンか、ID で選んだ現在の公開 Home Spot を受け付けます。公開シーンのプロバイダーが、カメラ、作者の作ったアニメーション、レイヤーの合成、当たり判定、デコード済みのアセット、WebGL のライフサイクルを受け持ちます。埋め込みは、持ち運べるデータソースとエンコード済みのリソースのバイト列をそのプロバイダーにつなぎます。
 
 
@@ -21,7 +23,7 @@ import DemoHomeSpot from "../../../../components/DemoHomeSpot.astro";
 
 ## 実際の Haneoka のシーンを読み込む
 
-1. 同じ例で **Haneoka ID** をクリックします。JSON が `spotId: "40002"` と `server: "intl"` に変わります。
+1. 同じ例で **Haneoka ID** をクリックします。JSON が `spotId: "10001"` と `server: "intl"` に変わります。
 2. **読み込む** をクリックし、**準備完了** になるまで待ちます。キャラクターのボタンはこのシーンの実際のレイヤーから作られます。
 3. それらのボタンで選択し、**再生し直す**、**PNG を書き出す**、**終了して破棄** を試します。
 
@@ -35,7 +37,7 @@ import DemoHomeSpot from "../../../../components/DemoHomeSpot.astro";
 import { mountHaneokaHomeSpot } from "https://haneoka.org/embed/home-spot.js";
 
 const spot = mountHaneokaHomeSpot(document.querySelector("#spot"), {
-  spotId: "40002",
+  spotId: "10001",
   server: "intl",
   locale: "en",
   ariaLabel: "Garage scene",
@@ -192,7 +194,7 @@ await spot.dispose();
 
 ```js
 import { mountHaneokaHomeSpot } from "https://haneoka.org/embed/home-spot.js";
-const scene = mountHaneokaHomeSpot(element, { spotId: "40002", server: "intl", locale: "en" });
+const scene = mountHaneokaHomeSpot(element, { spotId: "10001", server: "intl", locale: "en" });
 await scene.ready;
 const character = scene.document.layers.find(layer => layer.characterId > 0);
 if (character) scene.update({ selectedCharacterId: character.characterId });
@@ -201,7 +203,7 @@ const png = await scene.exportPng({ width: 512, height: 288 });
 await scene.dispose();
 ```
 
-安定したエイリアスは実際にデプロイされた SDK を採用します。検証済みのリリースは manifest.modules で固定してください。不変の r22 は独自のソースとレイアウトの挙動のまま利用できます。現在の共通のブランディングは、ビューポート全体の上で、シーンの角に透明な背景と不透明度 55% のアイコンを使います。キャプチャーで書き出すのはシーンのキャンバスだけです。SDK の成果物はデプロイ時にソースから作られ、npm は別の公開手順です。
+`https://haneoka.org/embed/` から直接インポートします。必要なモジュールの組み合わせは自動で決まります。ページを離れるときは `dispose()` で解放してください。
 
 ## mountHomeSpot と公開マウントの全オプション
 

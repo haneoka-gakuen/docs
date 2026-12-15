@@ -21,7 +21,11 @@ export const GET: APIRoute = async () => {
   const pages = (await getCollection("docs")).filter((page) => !/^(?:zh-cn|zh-tw|ja|ko)\//u.test(page.id));
   const sections = pages.map((page) => {
     const slug = page.slug.replace(/(?:^|\/)index$/, "");
-    const body = inlineJson(page.body).replace(/^import Endpoint from .*\n/gmu, "").replace(/<Endpoint id="([^"]+)"\s*\/>/gu, (_, id) => {
+    const body = inlineJson(page.body)
+      .replace(/^import \w+ from ["'](?:\.\.\/)+components\/.*\n/gmu, "")
+      .replace(/^<ApiTry [^\n]*?path="([^"]+)"[^\n]*?\/>/gmu, (_, path) => "`GET https://haneoka.org" + path + "`")
+      .replace(/^<Demo[^\n]+\/>\s*$/gmu, "")
+      .replace(/<Endpoint id="([^"]+)"\s*\/>/gu, (_, id) => {
       const entry = REGISTRY.get(id);
       if (!entry) throw new Error(`Unknown endpoint ${id}`);
       return endpointMarkdown(entry.endpoint, "en", REGISTRY, errorEntry, AUTH);

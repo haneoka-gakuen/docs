@@ -6,6 +6,30 @@ description: 使用本站或自带谱面、音频和素材创建独立播放器�
 import DemoPlayer from "../../../../components/DemoPlayer.astro";
 import DocsDisclosure from "../../../../components/DocsDisclosure.astro";
 
+## 输入歌曲 ID 播放
+
+只需传入乐曲 ID 和难度。播放器会加载谱面、音频、按键皮肤和乐队舞台，使用与网站相同的轻量模式合成舞台和封面。只想看轨道时设置 `stage: false`。等 `ready` 完成后，通过按钮调用 `play()`。
+
+```html
+<div id="chart" style="width:100%;aspect-ratio:16/9"></div>
+<button type="button" id="play" disabled>播放</button>
+<script type="module">
+  import { mountHaneokaChart } from "https://haneoka.org/embed/cassiopeia.js";
+  const play = document.querySelector("#play");
+  const player = mountHaneokaChart(document.querySelector("#chart"), {
+    server: "intl", locale: "zh-CN", songId: "100001", difficulty: "expert"
+  });
+  await player.ready;
+  play.disabled = false;
+  play.onclick = () => player.play();
+  window.addEventListener("pagehide", event => {
+    if (!event.persisted) player.dispose();
+  });
+</script>
+```
+
+<DemoPlayer kind="chart" locale="zh-CN" />
+
 [完整示例 chart.json](/examples/chart.json)引用的[原创音频 original-tone.wav](/examples/original-tone.wav)已提供。下载后保持这两个文件相邻；页面原创示例的简图由示例 rendererAdapter 绘制，使用游戏主题的入口见下文本站谱面。
 
 
@@ -39,7 +63,7 @@ my-chart/
 <p><a href="https://haneoka.org/">Haneoka</a></p><h1>观看 Cassiopeia 谱面</h1>
 <p>将 chart.json 和 original-tone.wav 放在此 HTML 旁边，即可载入八秒原创示例。</p>
 <button id="load-example">加载我的 chart.json</button>
-<label>本站歌曲 ID <input id="song-id" value="100070"></label>
+<label>本站歌曲 ID <input id="song-id" value="100001"></label>
 <label>难度 <select id="difficulty"><option>easy</option><option>normal</option><option>hard</option><option selected>expert</option><option>special</option><option>master</option></select></label>
 <button id="load-game">加载本站歌曲</button><button id="cancel" disabled>取消加载</button><button id="close">关闭播放器</button>
 <p id="status" role="status" aria-live="polite">选择来源后点击加载。</p>
@@ -135,14 +159,14 @@ window.addEventListener("pagehide", () => { void dispose().catch(() => {}); }, {
 
 ## 2. 加载本站真实歌曲
 
-在同一网页中保持歌曲 ID `100070`、难度 `expert`，点击**加载本站歌曲**。等**已就绪**后点**播放**。source 读取当前歌曲，解析它返回的谱面文件，使用返回的配乐 URL。其他歌曲 ID 可以从[API 入门示例](/examples/api-start-zh.html)取得；歌曲必须实际提供所选难度。换来源前先关闭当前播放器。
+在同一网页中保持歌曲 ID `100001`、难度 `expert`，点击**加载本站歌曲**。等**已就绪**后点**播放**。source 读取当前歌曲，解析它返回的谱面文件，使用返回的配乐 URL。其他歌曲 ID 可以从[API 入门示例](/examples/api-start-zh.html)取得；歌曲必须实际提供所选难度。换来源前先关闭当前播放器。
 
 数据 source 和画面 theme 是两个独立 factory。完整 HTML 使用公开浏览器入口：
 
 ```js
 import { mountChart, haneokaChartSource, haneokaChartTheme } from "https://haneoka.org/embed/cassiopeia.js";
 const chart = mountChart(container, {
-  source: haneokaChartSource({ songId: "100070", difficulty: "expert" }),
+  source: haneokaChartSource({ songId: "100001", difficulty: "expert" }),
   theme: haneokaChartTheme(), server: "intl", locale: "zh-CN", mode: "watch",
 });
 await chart.ready;
@@ -223,7 +247,7 @@ onEvent/subscribe 提供 load、state、player、error，load 保留 core 每个
 
 把全部延迟 chunk 与模块一起发布，单独链接 style.css。本站图像消费在外站遇到 Referer 403 时，可让数据传输使用 `new Request(request,{referrerPolicy:"no-referrer"})`；原生贴图/音频请求仍由其加载器控制，需按部署的 origin/加载方式确认访问。CSP 应允许模块、素材、媒体以及使用的 blob URL。
 
-宿主沿用已有 Material 控件和加载状态，保持舞台尺寸及触控按钮。Cassiopeia 默认显示原图标与Haneoka链接，图标半透明悬浮，画面保持全尺寸，dispose自动清理；作者素材保持原许可。
+点击流星图标可以打开 [Haneoka](https://haneoka.org/)。鼠标悬停或用 Tab 键选中时会显示站名。图标宽 32 像素，触摸区域为 48 像素，画面大小保持不变。 按钮位于分数下方，避开谱面操作区域。
 
 
 
@@ -231,13 +255,13 @@ onEvent/subscribe 提供 load、state、player、error，load 保留 core 每个
 
 默认八秒原创ChartDocument、轻音量WAV Blob和作者Canvas adapter，通过真实Cassiopeia session/MediaClock驱动。它展示作者集成，不冒充游戏皮肤。HTTP读取[实际谱面JSON](/examples/chart.json)，file用你选的File；本站模式改用真实song source/native theme。修改options后加载，再play/pause/seek/setOptions，默认theme支持setSkin。
 
-<DemoPlayer kind="chart" locale="zh-CN" />
+
 
 点击才import/create，同页另一个实例先dispose。input/publicSource/nativeTheme/url为示例字段，会转成真实factory；callback不能写JSON，实际adapter在源码链接中。五语显示另保留作者locale输入。
 
 ```js
-import { mountChart, haneokaChartSource, haneokaChartTheme } from "https://haneoka.org/embed/r-22bfe102f7deb73f/cassiopeia.js";
-const chart = mountChart(element, { source: haneokaChartSource({songId:"100070",difficulty:"expert"}), theme:haneokaChartTheme(), server:"intl",locale:"en",mode:"watch" });
+import { mountChart, haneokaChartSource, haneokaChartTheme } from "https://haneoka.org/embed/cassiopeia.js";
+const chart = mountChart(element, { source: haneokaChartSource({songId:"100001",difficulty:"expert"}), theme:haneokaChartTheme(), server:"intl",locale:"en",mode:"watch" });
 await chart.ready;
 await chart.play(); // 用户按钮
 await chart.dispose();
@@ -356,4 +380,4 @@ rendererAdapter.create(\{element,chart,loader,signal\})同步/Promise返回rende
 
 events为load\{event\}、state\{snapshot\}、player\{name,args\}、error\{error\}。默认转发playing/media-playing/timeupdate/duration/judgement/skill/fever/callchange；timeupdate/duration为秒，judgement含note/judgement/timing/diffMs/judgedAtMs/combo/maxCombo/score/scoreDelta/life。observer异常由onListenerError隔离，source/transport/theme/decoder保留原Error，没有新的错误envelope。同容器重新mount前先dispose。
 
-当前源码的署名背景透明，图标透明度55%，48px角落触控区域悬浮在完整画面上。稳定alias随匹配构建部署采用该行为；固定r22保留旧的预留行布局，显式固定旧版时以该版行为为准。
+从 `https://haneoka.org/embed/` 直接导入模块。入口会自动加载相互兼容的依赖。离开页面时调用 `dispose()` 释放播放器占用的资源。

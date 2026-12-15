@@ -22,7 +22,10 @@ GET /api/v1/announcements?server=intl&limit=2
 {
   "server": "intl",
   "available": true,
+  "requestedLocale": "zh-TW",
+  "actualSourceLocale": "zh-TW",
   "fetchedAt": "2026-09-30T04:14:16.536328Z",
+  "availableSourceLocales": ["zh-TW"],
   "announcements": [
     {
       "id": 23,
@@ -31,9 +34,10 @@ GET /api/v1/announcements?server=intl&limit=2
       "startAt": 1790730300,
       "endAt": 1790751600,
       "updatedAt": 1790695244,
-      "bodyImage": "https://haneoka.org/api/v1/announcements/media/intl/1aaf53f946ee62d677d1d8cb3b0e54ef6e7556ebe48af07bfeb76bd6f13851e3.jpg",
+      "bodyImage": "/api/v1/announcements/media/intl/23/1.jpg",
       "bodyImageWidth": 420,
       "bodyImageHeight": 180,
+      "actualSourceLocale": "zh-TW",
       "sourceLanguage": "zh-Hant"
     },
     {
@@ -43,6 +47,7 @@ GET /api/v1/announcements?server=intl&limit=2
       "startAt": 1790730000,
       "endAt": 1790751600,
       "updatedAt": 1790695246,
+      "actualSourceLocale": "zh-TW",
       "sourceLanguage": "zh-Hant"
     }
   ]
@@ -77,6 +82,8 @@ if (first) {
 {
   "server": "intl",
   "available": true,
+  "requestedLocale": "zh-TW",
+  "actualSourceLocale": "zh-TW",
   "fetchedAt": "2026-09-30T04:14:16.536328Z",
   "id": 23,
   "category": 6,
@@ -93,21 +100,30 @@ if (first) {
 
 ### 言語と描画
 
-`sourceLanguage` は、返されたタイトルと本文から推定した任意の BCP 47 言語タグです（`ja`、`zh-Hant`、`zh-Hans`、`ko`、`en` など）。描画する記事の `lang` に使ってください。サーバーの元の文章はそのまま保持され、アプリケーションは自身の UI 言語を選びます。`sourceLanguage` がない、または不正な場合はコンテンツの言語に `und` を使い、アプリの UI ロケールは別に保ってください。
+言語は `locale` で指定します。取得した言語は `actualSourceLocale`、選べる言語は `availableSourceLocales` で確認できます。`include=body` を付けると本文の HTML も取得できます。表示前に HTML をサニタイズしてください。
 
 ### 画像と寸法
 
-`bodyImage` と `banner` は任意の絶対 HTTPS URL です。対応する `bodyImageWidth`、`bodyImageHeight`、`bannerWidth`、`bannerHeight` は任意の本来のピクセル寸法です。レイアウトの場所を確保し、元の縦横比を保つために使ってください。CSS はビューポートに合わせて画像を拡縮して構いません。
+`bodyImage` や `banner` がない記事もあります。`api.mediaUrl(path)` で URL に変換し、幅と高さがあれば先に表示領域を確保できます。
 
-`html` 内の `<img src>` は同じ公開メディアのルートに正規化されています。返された URL と示された寸法を使い、元データからオリジンの URL を組み立て直さないでください。
+
 
 ## お知らせのメディアをダウンロードする
 
-```http
-GET /api/v1/announcements/media/{server}/{fullhash}.{ext}
-HEAD /api/v1/announcements/media/{server}/{fullhash}.{ext}
+一覧から画像の URL を取得して表示します。
+
+```js
+import { createHaneokaClient } from "https://haneoka.org/embed/api-client.js";
+
+const api = createHaneokaClient({ server: "intl", locale: "ja" });
+const feed = await api.announcements({ includeBody: true, limit: 10 });
+for (const item of feed.announcements) {
+  console.log(item.title, new Date(item.startAt * 1000));
+  if (item.banner) console.log(api.mediaUrl(item.banner));
+}
 ```
 
-`fullhash` はダウンロードしたバイト列の小文字 64 文字の SHA-256 ダイジェストです。対応する拡張子は `avif`、`gif`、`jpg`、`jpeg`、`png`、`webp` で、レスポンスは実際のメディアタイプを返します。メディアのレスポンスは不変で、長期間のキャッシュヘッダーが付きます。ID やメディアオブジェクトが見つからない場合は `404` を返します。
-
-楽曲、キャラクター、関連するゲームのレコードは、`/api/v1/songs` などの直接エンドポイントを含む[カタログ API](../catalog/) から引き続き取得できます。
+```http
+GET /api/v1/announcements/media/{server}/{id}/{position}.{ext}
+HEAD /api/v1/announcements/media/{server}/{id}/{position}.{ext}
+```

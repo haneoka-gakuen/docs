@@ -1,28 +1,26 @@
 ---
-title: Source metadata
-description: 为 archive 和 build tooling 检查已发布的 source metadata。
+title: 查找媒体文件
+description: 通常直接使用条目中的图片或音频地址即可。需要某个特定素材时，在目录树里找到它的名称，再请求对应路径。返回的 outputs 中有可直接使用的链接和文件信息。
 ---
 import ApiTry from "../../../../components/ApiTry.astro";
 
-Source record 是高级的 release-scoped 数据。普通应用可以继续使用当前 resource alias 和 DTO 返回的 media path。
-
-## 源文件树
-
-<ApiTry path="/api/v1/servers/{server}/sources/tree" params={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} locale="zh-CN" />
+通常直接使用条目中的图片或音频地址即可。需要某个特定素材时，在目录树里找到它的名称，再请求对应路径。返回的 outputs 中有可直接使用的链接和文件信息。
 
 ```http
 GET /api/v1/servers/{server}/sources/tree
-```
-
-以 JSON 返回 release 的 source index tree。请将返回的路径用于 source-record route。
-
-## 源记录
-
-```http
 GET /api/v1/servers/{server}/sources/Assets/{path}
 GET /api/v1/servers/{server}/sources/Packages/{path}
 ```
 
-Source path 以 `Assets/` 或 `Packages/` 开头，并通过 release index 解析。Source record 是当前 release 发布的 JSON DTO，可能包含 importer metadata、asset relationships 或 source-specific fields。
+<ApiTry path="/api/v1/servers/intl/sources/Assets/AddressableResources/Image/Jacket/jkt_001_100001.png" image="outputs.0.url" />
 
-Release identity 和响应 headers 中的 `sourceId` 标识 source snapshot。Source tree 和 source DTO 是只读公开数据，不会暴露经过身份验证的账户数据。
+```js
+const origin = "https://haneoka.org";
+const name = "Assets/AddressableResources/Image/Jacket/jkt_001_100001.png";
+const key = name.split("/").map(encodeURIComponent).join("/");
+const response = await fetch(origin + "/api/v1/servers/intl/sources/" + key);
+if (!response.ok) throw new Error("HTTP " + response.status);
+for (const file of (await response.json()).outputs) {
+  console.log(file.type, file.bytes, new URL(file.url, origin).href);
+}
+```

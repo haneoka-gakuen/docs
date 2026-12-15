@@ -1,0 +1,22 @@
+---
+title: Project SEKAI
+description: Project SEKAI uses its own song, story and model identifiers. Pick a region first and keep the same region for linked media.
+---
+import ApiTry from "../../../components/ApiTry.astro";
+
+Project SEKAI uses its own song, story and model identifiers. Pick a region first and keep the same region for linked media.
+
+<ApiTry path="/api/v1/sekai/{region}/songs/{id}" params={[{ name: "region", value: "jp", options: ["jp", "en", "tw", "cn", "kr"] }, { name: "id", value: "1" }]} />
+
+Use a key from the list as the final path segment. For Live2D, repeat `id` for up to 64 models. Resolve relative media links against `https://haneoka.org`.
+
+```http
+GET /api/v1/sekai/{region}/songs
+GET /api/v1/sekai/{region}/songs/{id}
+GET /api/v1/sekai/{region}/bands
+GET /api/v1/sekai/{region}/stories/{section}
+GET /api/v1/sekai/{region}/stories/{storyId}
+GET /api/v1/sekai/{region}/live2d?id={id}
+```
+
+<ApiTry path="/api/v1/sekai/{region}/stories/{section}" params={[{ name: "region", value: "jp", options: ["jp", "en", "tw", "cn", "kr"] }, { name: "section", value: "unit", options: ["event", "unit", "character", "card", "area", "special", "mysekai", "live"] }]} />

@@ -314,7 +314,7 @@ const viewer = await ModelPlayer.create(document.getElementById("stage"), {
 
 运行时解析已声明的资源网址，保留对白、ID 与来源标签。文件映射按字面路径匹配，也支持 Unicode。Core loader 释放自己创建的 Blob URL，模型 provider 和渲染器释放解码及 GPU 资源。默认传输为 CORS、omit credentials、每项响应 64 MiB、资源请求 30 秒期限。动态 runtime 模块与 Core 脚本使用浏览器自己的加载路径。
 
-播放器默认在左上角悬浮半透明 Haneoka 原图标，链接[主站](https://haneoka.org/)。`brandingCorner: "top-right"` 可放到右上角，浮层保留完整画面面积。你的剧情和素材保留各自作者与许可。
+点击流星图标可以打开 [Haneoka](https://haneoka.org/)。鼠标悬停或用 Tab 键选中时会显示站名。图标宽 32 像素，触摸区域为 48 像素，画面大小保持不变。 使用 `brandingCorner` 将按钮放在左上角或右上角。
 
 构建工程使用的包名是 `@haneoka/embed-vega`，主题与本站助手另有 package 子入口。公众 npm 安装入口尚未发布，本教程直接使用托管浏览器模块。从[源码仓库](https://github.com/haneoka-gakuen/haneoka/tree/main/packages/embed-vega)构建时，先安装 workspace 依赖并构建，再打包。主题模块需保留它的字体和图片素材。下面的参考表继续逐项说明全部参数。
 
@@ -351,14 +351,13 @@ Engine 应用自带文件或原生资源端口时，见[宿主资源教程](../h
 | snapshot | StoryEmbedSnapshot | phase 为 loading/ready/cancelled/error/disposed，另含 playing/paused/finished/seeking、commandIndex/commandCount/progress。phase 描述本 handle。 |
 | player | VegaPlayerHandle 或 undefined | 子播放器高级访问，生命周期由本站 handle 管理。 |
 | stage | manifest/modules/runtime/data/resources/ready | 当前准备阶段，可映射为面向用户的加载提示。 |
-| release | string 或 undefined | 清单读取后确定的不可变 SDK 版本。 |
 | play/pause/next | ()=&gt;void | 需先 ready，否则 Error；播放异步失败沿子播放器 error 事件。 |
 | seek | (ratio:number)=&gt;Promise&lt;number&gt; | finite 0–1 当前动作路径比例，返回实际边界；子播放器范围和生命周期错误保持原义。 |
 | subscribe | listener=&gt;unsubscribe | 监听后续 HaneokaStoryEvent；disposed 后调用会抛 Error。 |
 | cancel | ()=&gt;void | 终止加载中的准备；就绪后使用 dispose。 |
 | dispose | ()=&gt;Promise&lt;void&gt; | 幂等，取消、等待准备清理、销毁子播放器与 loader 并释放容器登记。清理失败可抛 AggregateError；复用容器前等待它完成。 |
 
-stage 事件为 `{type:"stage",stage,release?}`；load/state/seek/error 结构与下方 mountStory 一致。模块清单与 runtime descriptor 来自同一版本；错误模块路径、运行时描述的 hash／长度不匹配、越出分发来源的 runtime 路径、导入失败和资源失败都会拒绝 ready。准备失败会清理子实例和登记，宿主可建立新 handle；仍应 dispose 旧 handle 完成自己的生命周期。
+播放器读取本话剧情、播放所需数据和实际出场的 Live2D 模型。多个模型会合并请求。通过 `{ type: "stage", stage }` 事件获取当前加载阶段。
 
 ## mountStory 全部参数
 
@@ -383,7 +382,7 @@ container必填浏览器HTMLElement，有ownerDocument/defaultView和有效尺�
 | maxBytes | 正safe integer，67108864 | 每文档/bytes预算，非法RangeError，不是GPU总预算。 |
 | onListenerError | (unknown)=&gt;void，可选 | observer异常隔离。 |
 | theme | portable/haneoka，portable | Haneoka需对应plugins，缺contribution拒绝ready。 |
-| brandingCorner | top-left/top-right，top-left | 半透明角落悬浮，画面全尺寸，无hide。 |
+| brandingCorner | `top-left` / `top-right` | 使用 `brandingCorner` 将按钮放在左上角或右上角。 |
 | shell | false或VegaPlayerShellOptions | portable默认false，Haneoka默认initialScreen:game。 |
 | plugins | readonly VegaPlugin[]，[] | 加到已有richtext/portable/Three/resources后；setup/dependency失败拒绝ready。 |
 | renderer | ThreeRendererPluginOptions，\{\} | 下表完整字段。 |
@@ -424,7 +423,7 @@ core继承参数的路径、预算、transport规则见[core](../core/)；mount�
 | subtitlesEnabled | boolean/true | 可用字幕。 |
 | bgmEnabled | boolean/true | BGM开关。 |
 
-数字非finite用fallback，boolean规范化；set未知key RangeError。webText已进入engine1916c57/theme1d5b20e/shell436ade8源码，需匹配构建或含这些版本的后续CDN receipt；若主动固定旧r22，请使用该固定版已有参数。匹配版本可设置shell.initialSettings.webText，或ready后story.player.shell.setSetting("webText",true)。
+从 `https://haneoka.org/embed/` 直接导入模块。入口会自动加载相互兼容的依赖。离开页面时调用 `dispose()` 释放播放器占用的资源。
 
 ## renderer 完整嵌套字段
 
@@ -467,4 +466,4 @@ AdvStory包含commands（mount要求）、可选runtime/localization及source扩
 
 事件完整为load\{event:EmbedEvent\}、state\{snapshot\}、seek\{commandIndex\}、error\{error\}。core字段按core表；state100ms+操作发布变更，observer异常隔离。取消保留signal.reason，source/resource/plugin保留其错误，没有额外第二套error code。
 
-本页示例使用稳定 alias。显式固定旧的 r22 时，该版仍采用预留署名行的布局；固定版本应保持 engine、theme、shell 与 runtime 相互匹配。
+从 `https://haneoka.org/embed/` 直接导入模块。入口会自动加载相互兼容的依赖。离开页面时调用 `dispose()` 释放播放器占用的资源。

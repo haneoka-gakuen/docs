@@ -15,7 +15,7 @@ GET /api/v1/{resource}?server=jp
 GET /api/v1/{resource}/{id}?server=jp
 ```
 
-既定のサーバーは `intl` です。`server` クエリでほかの有効なサーバーを選べます。これらのルートは `/api/v1/servers/{server}/{resource}` と同じカタログ処理を使います。明示的な形は、release パラメーターも必要なビルドやアーカイブのツール向けです。
+`server` の既定値は `intl` です。日本版は `jp` を指定します。どちらも直接データを返します。
 
 よく使うリソース名には `songs`、`bands`、`characters`、`cards`、`stories`、`events`、`audio`、`videos`、`voices` があります。選んだカタログが正です。固定の一覧を持たず、カタログのリソース名、ID、ビュー、リレーションを使ってください。
 
@@ -68,19 +68,13 @@ GET /api/v1/{resource}/views/{view}?server=intl&limit=20
   "items": [{ "id": "100070", "value": { "musicId": 100070 } }],
   "total": 84,
   "limit": 20,
-  "nextCursor": "opaque-cursor-from-the-response",
-  "release": {
-    "schema": "haneoka-resource-release-identity-v1",
-    "server": "intl",
-    "releaseId": "r-0123456789abcdef0123",
-    "sourceId": "source-snapshot-id"
-  }
+  "nextCursor": "…"
 }
 ```
 
-この省略した例はエンベロープを示すもので、エンティティのフィールドと件数は選んだカタログで決まります。`limit` は 1〜100 で、limit なしでカーソルによりページ分割が有効になった場合の既定は 50 です。1 回のリクエストで走査するエンティティのシャードは最大 8 つなので、1 ページの件数が `limit` より少ないことがあり、続きのカーソル付きの空ページもあり得ます。`nextCursor === null` になったときだけ終了してください。順序はシャードの順と ID の辞書順で、ゲーム内の順や ID の数値順ではありません。
+`limit` 1–100
 
-カーソルは `URLSearchParams` でそのまま渡してください。カーソルは現在のポインターが更新されても最初のページのリリースを保ち、サーバー、リソース、ビューに結び付いています。続くページも同じ範囲で要求してください。不正な、または一致しないカーソルは `400 invalid_cursor` を、保持したリリースが利用できない場合は `404 release_not_found` を返します。そのスナップショットが使えなくなったら、新しい最初のページからやり直してください。ページ分割はエンティティのストレージを持つコレクション・ビューだけが対応します。`limit` と `cursor` の両方を省けば、従来どおり索引全体のレスポンスになります。バッチの `id` とページ分割は併用できません。
+件数が `limit` より少ない場合や、空のページであっても、`nextCursor` が `null` になるまで同じサーバー、種類、ビューで次のページを取得します。`invalid_cursor` が返ったときは最初から取得し直します。
 
 ```js
 const scope = { server: "intl", limit: "20" };
@@ -124,31 +118,22 @@ curl --fail-with-body \
 
 ## ビューとリレーション
 
-カタログマニフェストは、リソースごとに任意のビューとリレーションを宣言します。ビューは名前の付いたプロジェクションで、独自の索引とエンティティの形を持ちます。
+<ApiTry path="/api/v1/catalog" query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} />
+
+概要は `index`、詳細は `entity` で取得します。`{id}` は項目のキーに置き換えてください。`views` は別の切り口の一覧、`relations` は関連項目をまとめて取得するための名前です。
+
+ホームのシーンを1件取得する例と、バンド ID 1 の楽曲をまとめて取得する例です。
+
+<ApiTry path="/api/v1/stories/views/home-spots/{id}" params={[{ name: "id", value: "10001" }]} />
+
+<ApiTry path="/api/v1/songs/relations/band/{id}" params={[{ name: "id", value: "1" }]} />
 
 ```http
 GET /api/v1/{resource}/views/{view}
 GET /api/v1/{resource}/views/{view}/{id}
 GET /api/v1/{resource}/views/{view}?id={id}&id={id}
-```
-
-リレーションは、リソース、リレーション名、キーで指定します:
-
-```http
 GET /api/v1/{resource}/relations/{relation}/{key}
 ```
-
-マニフェストの `valueMode` が結果の種類を示します。`ids` のリレーションは ID をキーにした正規のエンティティに展開されます。`records` のリレーションは、リレーションのドキュメントにあるプロバイダーのレコードを返します。リレーションはあるが値がない場合、空のリレーションキーは `{}` を返します。
-
-これらの名前が必要なときは、選んだサーバーのマニフェストを使います。
-
-<ApiTry path="/api/v1/servers/{server}/catalog" params={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} locale="ja" />
-
-```bash
-curl --fail-with-body https://haneoka.org/api/v1/servers/intl/catalog
-```
-
-マニフェストには、リソースの `kind`、件数、索引のパス、エンティティのストア、ビューのパスと形、リレーション名、依存関係が記載されます。ストレージのフィールドはクローラーに役立ちます。アプリケーションのコードは直接ルートのままで構いません。
 
 ## クライアントで重要なフィールドの意味
 
@@ -169,4 +154,4 @@ GET /api/v1/servers/{server}/{resource}
 GET /api/v1/servers/{server}/{resource}/{id}
 ```
 
-`release=r-<小文字の 16 進 20 文字>` は、再現可能なビルドやアーカイブで不変のカタログが 1 つ必要な場合だけ付けてください。リリース、ソース、メディア、ストレージについては[サーバー単位の上級者向け契約](../releases/)で説明しています。
+上記はクエリに `server` を指定した短い URL と同じ動作です。

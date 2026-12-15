@@ -1,0 +1,22 @@
+---
+title: Project SEKAI
+description: 世界计划使用自己的乐曲、剧情和模型 ID。先选区服，关联媒体也从同一区服读取。
+---
+import ApiTry from "../../../../components/ApiTry.astro";
+
+世界计划使用自己的乐曲、剧情和模型 ID。先选区服，关联媒体也从同一区服读取。
+
+<ApiTry path="/api/v1/sekai/{region}/songs/{id}" params={[{ name: "region", value: "jp", options: ["jp", "en", "tw", "cn", "kr"] }, { name: "id", value: "1" }]} />
+
+从索引取键值，放在详情路径末尾。读取 Live2D 时可重复传入 `id`，最多 64 个模型。用 `https://haneoka.org` 补全媒体相对路径。
+
+```http
+GET /api/v1/sekai/{region}/songs
+GET /api/v1/sekai/{region}/songs/{id}
+GET /api/v1/sekai/{region}/bands
+GET /api/v1/sekai/{region}/stories/{section}
+GET /api/v1/sekai/{region}/stories/{storyId}
+GET /api/v1/sekai/{region}/live2d?id={id}
+```
+
+<ApiTry path="/api/v1/sekai/{region}/stories/{section}" params={[{ name: "region", value: "jp", options: ["jp", "en", "tw", "cn", "kr"] }, { name: "section", value: "unit", options: ["event", "unit", "character", "card", "area", "special", "mysekai", "live"] }]} />

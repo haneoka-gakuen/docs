@@ -1,28 +1,26 @@
 ---
-title: ソースメタデータ
-description: アーカイブやビルドツール向けに、公開されているソースメタデータを調べます。
+title: メディアの検索
+description: 通常は各データに含まれる画像や音声のパスを使います。特定の素材を探す場合はツリーから名前を取得し、そのパスを指定します。outputs には URL とファイル情報が入ります。
 ---
 import ApiTry from "../../../../components/ApiTry.astro";
 
-ソースレコードは、公開済みゲームデータをリリース単位で見る上級者向けのビューです。通常のアプリケーションは、現在のリソースエイリアスと、各 DTO が返すメディアパスを使い続けて構いません。
-
-## ソースツリー
-
-<ApiTry path="/api/v1/servers/{server}/sources/tree" params={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} locale="ja" />
+通常は各データに含まれる画像や音声のパスを使います。特定の素材を探す場合はツリーから名前を取得し、そのパスを指定します。outputs には URL とファイル情報が入ります。
 
 ```http
 GET /api/v1/servers/{server}/sources/tree
-```
-
-リリースのソース索引ツリーを JSON で返します。返されたパスはソースレコードのルートで使います。
-
-## ソースレコード
-
-```http
 GET /api/v1/servers/{server}/sources/Assets/{path}
 GET /api/v1/servers/{server}/sources/Packages/{path}
 ```
 
-ソースパスは `Assets/` または `Packages/` で始まり、リリース索引を通じて解決されます。ソースレコードは現在のリリースが公開する JSON DTO で、インポーターのメタデータ、アセット間の関係、ソース固有のフィールドを含むことがあります。
+<ApiTry path="/api/v1/servers/intl/sources/Assets/AddressableResources/Image/Jacket/jkt_001_100001.png" image="outputs.0.url" />
 
-リリース識別子とレスポンスヘッダーの `sourceId` がソースのスナップショットを示します。ソースツリーとソース DTO は読み取り専用かつ公開で、認証が必要なアカウントデータは含みません。
+```js
+const origin = "https://haneoka.org";
+const name = "Assets/AddressableResources/Image/Jacket/jkt_001_100001.png";
+const key = name.split("/").map(encodeURIComponent).join("/");
+const response = await fetch(origin + "/api/v1/servers/intl/sources/" + key);
+if (!response.ok) throw new Error("HTTP " + response.status);
+for (const file of (await response.json()).outputs) {
+  console.log(file.type, file.bytes, new URL(file.url, origin).href);
+}
+```

@@ -22,7 +22,10 @@ GET /api/v1/announcements?server=intl&limit=2
 {
   "server": "intl",
   "available": true,
+  "requestedLocale": "zh-TW",
+  "actualSourceLocale": "zh-TW",
   "fetchedAt": "2026-09-30T04:14:16.536328Z",
+  "availableSourceLocales": ["zh-TW"],
   "announcements": [
     {
       "id": 23,
@@ -31,9 +34,10 @@ GET /api/v1/announcements?server=intl&limit=2
       "startAt": 1790730300,
       "endAt": 1790751600,
       "updatedAt": 1790695244,
-      "bodyImage": "https://haneoka.org/api/v1/announcements/media/intl/1aaf53f946ee62d677d1d8cb3b0e54ef6e7556ebe48af07bfeb76bd6f13851e3.jpg",
+      "bodyImage": "/api/v1/announcements/media/intl/23/1.jpg",
       "bodyImageWidth": 420,
       "bodyImageHeight": 180,
+      "actualSourceLocale": "zh-TW",
       "sourceLanguage": "zh-Hant"
     },
     {
@@ -43,6 +47,7 @@ GET /api/v1/announcements?server=intl&limit=2
       "startAt": 1790730000,
       "endAt": 1790751600,
       "updatedAt": 1790695246,
+      "actualSourceLocale": "zh-TW",
       "sourceLanguage": "zh-Hant"
     }
   ]
@@ -77,6 +82,8 @@ if (first) {
 {
   "server": "intl",
   "available": true,
+  "requestedLocale": "zh-TW",
+  "actualSourceLocale": "zh-TW",
   "fetchedAt": "2026-09-30T04:14:16.536328Z",
   "id": 23,
   "category": 6,
@@ -93,21 +100,30 @@ if (first) {
 
 ### 語言與渲染
 
-`sourceLanguage` 根據公告標題和正文推斷內容語言，使用 BCP 47 標籤，如 `ja`、`zh-Hant`、`zh-Hans`、`ko` 或 `en`。將它設定為文章的 `lang`，可幫助字型選擇合適的字形。公告保留伺服器提供的文字，介面語言由呼叫方自行選擇。缺少語言資訊時，可用 `und` 標記。
+用 `locale` 指定語言。實際回傳的語言見 `actualSourceLocale`，其他可選語言見 `availableSourceLocales`。加上 `include=body` 可在列表一起讀取已有的 HTML 本文。顯示前請先移除不安全的標籤與屬性。
 
 ### 圖片與尺寸
 
-`bodyImage` 是正文圖片，`banner` 是公告橫幅；二者均為可選的 HTTPS 地址。對應的寬、高欄位記錄原始畫素尺寸。網頁可據此預留空間，按原始比例縮放圖片，避免載入後版式跳動。
+`bodyImage` 和 `banner` 可能為空。用 `api.mediaUrl(path)` 取得完整網址。若有提供圖片寬高，可以先預留顯示空間。
 
-正文內的 `<img src>` 同樣使用本站圖片介面。直接使用返回的地址與尺寸即可。
+
 
 ## 下載公告圖片
 
-```http
-GET /api/v1/announcements/media/{server}/{fullhash}.{ext}
-HEAD /api/v1/announcements/media/{server}/{fullhash}.{ext}
+讀取列表後可直接使用回傳的媒體網址。
+
+```js
+import { createHaneokaClient } from "https://haneoka.org/embed/api-client.js";
+
+const api = createHaneokaClient({ server: "intl", locale: "zh-TW" });
+const feed = await api.announcements({ includeBody: true, limit: 10 });
+for (const item of feed.announcements) {
+  console.log(item.title, new Date(item.startAt * 1000));
+  if (item.banner) console.log(api.mediaUrl(item.banner));
+}
 ```
 
-`fullhash` 是圖片內容的 64 位小寫 SHA-256 摘要。副檔名支援 `avif`、`gif`、`jpg`、`jpeg`、`png` 和 `webp`，回應會提供對應的圖片型別。內容地址保持穩定並支援長期快取；不存在的公告或圖片返回 `404`。
-
-樂曲、角色等資料仍可透過 `/api/v1/songs` 等[資料介面](../catalog/)讀取。公告介面用於獲取運營資訊。
+```http
+GET /api/v1/announcements/media/{server}/{id}/{position}.{ext}
+HEAD /api/v1/announcements/media/{server}/{id}/{position}.{ext}
+```

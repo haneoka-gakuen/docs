@@ -301,8 +301,8 @@ mobile-starlight-toc .toggle {
   min-width: 0;
 }
 .docs-demo > * { margin-block: 0; min-width: 0; }
-.docs-demo label { display: grid; gap: var(--md-sys-spacing-2); }
-.docs-demo :is(input[type="text"], textarea) {
+.docs-demo label:not(:where(.docs-demo__stage *)) { display: grid; gap: var(--md-sys-spacing-2); }
+.docs-demo :is(input[type="text"], textarea):not(:where(.docs-demo__stage *)) {
   width: 100%; box-sizing: border-box;
   padding: var(--md-sys-spacing-3);
   border: 1px solid var(--md-sys-color-outline);
@@ -311,7 +311,7 @@ mobile-starlight-toc .toggle {
   color: var(--md-sys-color-on-surface);
   font: inherit;
 }
-.docs-demo textarea { resize: vertical; font-family: var(--sl-font-mono); font-size: var(--sl-text-sm); }
+.docs-demo textarea:not(:where(.docs-demo__stage *)) { resize: vertical; font-family: var(--sl-font-mono); font-size: var(--sl-text-sm); }
 .docs-demo :is(.docs-demo__presets, .docs-demo__actions, .docs-demo__languages) {
   display: flex;
   flex-wrap: wrap;
@@ -319,9 +319,9 @@ mobile-starlight-toc .toggle {
   gap: var(--md-sys-spacing-2);
 }
 .docs-demo :is(.docs-demo__presets, .docs-demo__actions, .docs-demo__languages) > * { margin-block: 0; }
-.docs-demo fieldset { border: 0; padding: 0; }
+.docs-demo fieldset:not(:where(.docs-demo__stage *)) { border: 0; padding: 0; }
 .docs-demo__languages label { display: flex; align-items: center; min-height: var(--md-comp-control-height-touch); }
-.docs-demo button {
+.docs-demo button:not(:where(.docs-demo__stage *)) {
   display: inline-flex;
   box-sizing: border-box;
   height: var(--md-comp-control-height-touch);
@@ -337,8 +337,8 @@ mobile-starlight-toc .toggle {
   cursor: pointer;
   transition: border-radius var(--sl-doc-motion-duration) var(--sl-doc-motion-easing);
 }
-.docs-demo button:hover:not(:disabled) { border-radius: var(--md-sys-shape-corner-medium); }
-.docs-demo button:is([data-demo-run], [data-player-run]) {
+.docs-demo button:not(:where(.docs-demo__stage *)):hover:not(:disabled) { border-radius: var(--md-sys-shape-corner-medium); }
+.docs-demo button:not(:where(.docs-demo__stage *)):is([data-demo-run], [data-player-run]) {
   color: var(--md-sys-color-on-primary);
   background: var(--md-sys-color-primary);
 }
@@ -348,16 +348,29 @@ mobile-starlight-toc .toggle {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--md-sys-color-outline-variant);
 }
-.docs-demo button:disabled { opacity: .5; cursor: default; }
+.docs-demo button:not(:where(.docs-demo__stage *)):disabled { opacity: .5; cursor: default; }
 .docs-demo__output { min-height: 8rem; max-height: 28rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--md-sys-spacing-3); background: var(--md-sys-color-surface); }
 .docs-demo__stage { height: clamp(22rem, 60vh, 38rem); min-width: 0; position: relative; overflow: hidden; background: var(--md-sys-color-surface-container); border-radius: var(--md-sys-shape-corner-medium); }
-.docs-demo--player input[type="number"] { width: 100%; box-sizing: border-box; min-height: var(--md-comp-control-height-touch); font: inherit; padding: var(--md-sys-spacing-2); background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); border: 1px solid var(--md-sys-color-outline); border-radius: var(--md-sys-shape-corner-small); }
-.docs-demo .docs-demo__presets button[aria-pressed="true"], .docs-demo button[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border-color: var(--md-sys-color-secondary); }
-.docs-demo details { padding: var(--md-sys-spacing-3); border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-corner-medium); }
-.docs-demo details[open] { display: grid; gap: var(--md-sys-spacing-3); }
-.docs-demo summary { cursor: pointer; min-height: var(--md-comp-control-height-touch); display: flex; align-items: center; font-weight: var(--md-sys-typescale-label-large-weight); }
-.docs-demo input[type="range"] { width: 100%; accent-color: var(--md-sys-color-primary); min-height: var(--md-comp-control-height-touch); }
-.docs-demo input[type="url"] { width: 100%; box-sizing: border-box; min-height: var(--md-comp-control-height-touch); font: inherit; padding: var(--md-sys-spacing-2); border: 1px solid var(--md-sys-color-outline); border-radius: var(--md-sys-shape-corner-small); background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); }
+.docs-demo--player .docs-demo__stage {
+  width: 100%;
+  height: auto;
+  min-height: 10rem;
+  aspect-ratio: 16 / 9;
+  isolation: isolate;
+}
+/* Fit the story canvas and its transport into the available article width. */
+.docs-demo--player { container-type: inline-size; }
+.docs-demo--player[data-player-kind="story"] .docs-demo__stage {
+  height: calc(46.25cqw + 56px);
+  aspect-ratio: auto;
+}
+.docs-demo--player input:not(:where(.docs-demo__stage *))[type="number"] { width: 100%; box-sizing: border-box; min-height: var(--md-comp-control-height-touch); font: inherit; padding: var(--md-sys-spacing-2); background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); border: 1px solid var(--md-sys-color-outline); border-radius: var(--md-sys-shape-corner-small); }
+.docs-demo .docs-demo__presets button[aria-pressed="true"], .docs-demo button:not(:where(.docs-demo__stage *))[aria-pressed="true"] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border-color: var(--md-sys-color-secondary); }
+.docs-demo details:not(:where(.docs-demo__stage *)) { padding: var(--md-sys-spacing-3); border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-corner-medium); }
+.docs-demo details:not(:where(.docs-demo__stage *))[open] { display: grid; gap: var(--md-sys-spacing-3); }
+.docs-demo summary:not(:where(.docs-demo__stage *)) { cursor: pointer; min-height: var(--md-comp-control-height-touch); display: flex; align-items: center; font-weight: var(--md-sys-typescale-label-large-weight); }
+.docs-demo input:not(:where(.docs-demo__stage *))[type="range"] { width: 100%; accent-color: var(--md-sys-color-primary); min-height: var(--md-comp-control-height-touch); }
+.docs-demo input:not(:where(.docs-demo__stage *))[type="url"] { width: 100%; box-sizing: border-box; min-height: var(--md-comp-control-height-touch); font: inherit; padding: var(--md-sys-spacing-2); border: 1px solid var(--md-sys-color-outline); border-radius: var(--md-sys-shape-corner-small); background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); }
 
 /* Hero and page actions share the demo controls' height and shape. */
 .sl-link-button {

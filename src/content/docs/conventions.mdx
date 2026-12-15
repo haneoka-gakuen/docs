@@ -16,9 +16,22 @@ GET /api/v1/{resource}/views/{view}/{id}
 GET /api/v1/{resource}/relations/{relation}/{key}
 ```
 
-These routes use the current `intl` server by default. Add `?server=jp` or another slug from `GET /api/v1/releases` to select a different active server. The explicit `/api/v1/servers/{server}/...` form reaches the same catalog handler and adds the `release` option used by reproducible builds.
+The short form reads the current international catalog in one request. Add `?server=jp` for Japan. Use [the catalog](/servers/catalog/) to find resource names and valid views.
 
-`resource`, `id`, `view`, `relation`, and `key` are data-defined values. Read the catalog manifest or an index response before constructing a route. Top-level groups such as `releases`, `servers`, `account`, `me`, `community`, and `garupa` keep their own API routes and are not catalog resource names. URL-encode each dynamic segment; preserve `/` only where the documented route accepts a path.
+## Browser access across origins
+
+Any website can read public catalogs, leaderboards and media. Use `credentials: "omit"`. The simplest GET goes straight to the data. A browser can send OPTIONS before a JSON POST, a request with Authorization or a manual If-None-Match. OPTIONS never carries the response data.
+
+```js
+const response = await fetch("https://haneoka.org/api/v1/cards/1", {
+  credentials: "omit",
+});
+if (!response.ok) throw new Error("HTTP " + response.status);
+const tag = response.headers.get("ETag");
+const card = await response.json();
+```
+
+User-authorized data uses a separate [token](/guides/team-data/). Session cookies stay on Haneoka. Never put a personal token in a public page.
 
 Try a direct route:
 
@@ -35,13 +48,11 @@ The API does not add a universal `id`, `title`, or `data` wrapper to provider DT
 | Header | Meaning |
 | --- | --- |
 | `X-Request-Id` | Correlation ID for an error or diagnostic report. |
-| `X-Haneoka-Release-Id` | Current release that served a server-scoped response. |
-| `X-Haneoka-Source-Id` | Source snapshot associated with that release. |
 | `ETag` | Representation validator for conditional requests. |
 | `Cache-Control` | Freshness and revalidation policy selected by the service. |
 | `Content-Range` | Returned byte range or `bytes */size` for an unsatisfied range. |
 
-Current aliases can change when the service promotes a new catalog. Store the release headers with a cache entry when you need to explain which data a user saw. Applications that need stable replay can switch to an explicit `release` request; the advanced release page documents that workflow.
+Use the ETag for the same URL and language only. When a request returns 304, reuse the body you saved. Fetch a fresh copy when the response omits an ETag.
 
 ## Batch, views, and relations
 
@@ -53,7 +64,7 @@ GET /api/v1/songs?id=100001&id=100002
 
 Catalog batches return `{ "items": { ... }, "missing": [ ... ] }`. The service sorts and de-duplicates IDs for its cache key. A missing ID is a result for that ID, not a failed request.
 
-The catalog manifest declares views and relations for each resource. A view has its own index and entity shape. A relation returns either canonical entities keyed by ID (`valueMode: "ids"`) or provider records (`valueMode: "records"`). Follow the manifest's names and shapes; values can differ between resources.
+Use `resources[name].views` and `resources[name].relations` from `GET /api/v1/catalog` to choose a route.
 
 ## Caching and media
 

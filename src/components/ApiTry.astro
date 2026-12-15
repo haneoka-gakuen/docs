@@ -2,7 +2,10 @@
 // A live request: edit the parameters, send it, read the real response.
 interface Param { name: string; value: string; label?: string; options?: string[] }
 interface Props { method?: "GET"; path: string; params?: Param[]; query?: Param[]; locale?: "en" | "ja" | "ko" | "zh-CN" | "zh-TW"; image?: string }
-const { method = "GET", path, params = [], query = [], locale = "en", image } = Astro.props;
+const { method = "GET", path, params = [], query = [], image } = Astro.props;
+const locale = Astro.props.locale ?? ({ ja: "ja", ko: "ko", "zh-cn": "zh-CN", "zh-tw": "zh-TW" } as const)[
+  Astro.url.pathname.split("/")[1] as "ja" | "ko" | "zh-cn" | "zh-tw"
+] ?? "en";
 const labels = {
   en: { send: "Send request", copy: "Copy curl", idle: "Not sent yet", sending: "Sending…", failed: "Request failed", copied: "Copied" },
   ja: { send: "リクエストを送信", copy: "curl をコピー", idle: "未送信", sending: "送信中…", failed: "リクエスト失敗", copied: "コピーしました" },
@@ -40,9 +43,11 @@ const fields = [...params.map((param) => field(param, "path")), ...query.map((pa
   <pre class="api-try__output" tabindex="0" data-api-output hidden></pre>
 </api-try>
 <script>
-  const ORIGIN = "https://haneoka.org";
+  const ORIGIN = new URL(import.meta.env.PUBLIC_HANEOKA_ORIGIN || "https://haneoka.org").origin;
   const LIMIT = 6000;
   class ApiTry extends HTMLElement {
+    private pending?: AbortController;
+    disconnectedCallback() { this.pending?.abort(); }
     connectedCallback() {
       if (this.dataset.ready) return;
       this.dataset.ready = "1";
@@ -53,25 +58,39 @@ const fields = [...params.map((param) => field(param, "path")), ...query.map((pa
         const search = new URLSearchParams();
         for (const input of this.querySelectorAll<HTMLInputElement>("[data-kind]")) {
           if (input.dataset.kind === "path") path = path.replace(`{${input.dataset.name}}`, encodeURIComponent(input.value));
-          else if (input.value) search.set(input.dataset.name!, input.value);
+          else if (input.value) search.append(input.dataset.name!, input.value);
         }
         return ORIGIN + path + (search.size ? `?${search}` : "");
       };
-      const show = () => { part("url").textContent = url(); };
+      const show = () => {
+        this.pending?.abort();
+        part("url").textContent = url();
+        part("output").hidden = part("image").hidden = true;
+        part("status").textContent = text.idle;
+      };
       this.addEventListener("input", show);
       show();
       part<HTMLButtonElement>("copy").addEventListener("click", async () => {
-        await navigator.clipboard.writeText(`curl --fail-with-body '${url()}'`);
-        part("status").textContent = text.copied;
+        const command = `curl --fail-with-body '${url().replaceAll("'", "%27")}'`;
+        try {
+          await navigator.clipboard.writeText(command);
+          part("status").textContent = text.copied;
+        } catch {
+          part("output").textContent = command;
+          part("output").hidden = false;
+        }
       });
       part<HTMLButtonElement>("send").addEventListener("click", async () => {
         const status = part("status"), output = part("output"), image = part<HTMLImageElement>("image");
+        this.pending?.abort();
+        const { signal } = this.pending = new AbortController();
         status.textContent = text.sending;
         image.hidden = true;
         const started = performance.now();
         try {
-          const response = await fetch(url(), { headers: { accept: "application/json" } });
+          const response = await fetch(url(), { signal, credentials: "omit", headers: { accept: "application/json" } });
           const body = await response.text();
+          if (signal.aborted) return;
           let shown = body;
           try {
             const value = JSON.parse(body);
@@ -83,10 +102,11 @@ const fields = [...params.map((param) => field(param, "path")), ...query.map((pa
             }
           } catch { /* Not JSON: shown as text. */ }
           const size = new Blob([body]).size;
-          status.textContent = `${response.status} · ${Math.round(performance.now() - started)} ms · ${size.toLocaleString()} B`;
+          status.textContent = `${response.status} / ${Math.round(performance.now() - started)} ms / ${size.toLocaleString()} B`;
           output.textContent = shown.length > LIMIT ? `${shown.slice(0, LIMIT)}\n…` : shown;
           output.hidden = false;
         } catch (error) {
+          if (signal.aborted) return;
           status.textContent = `${text.failed}: ${error instanceof Error ? error.message : error}`;
         }
       });

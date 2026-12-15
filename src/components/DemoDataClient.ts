@@ -4,10 +4,10 @@ export function installDataDemos() {
   for (const root of document.querySelectorAll<HTMLElement>("[data-demo-kind]")) {
     if (root.dataset.demoBound) continue;
     root.dataset.demoBound = "pending";
-    const bindingUrl = "/examples/data-demo.js";
+    const bindingUrl = new URL("/examples/data-demo.js", location.origin).href;
     void import(/* @vite-ignore */ bindingUrl).then(({ install }) => {
       install(root, { loadClient: () => {
-        const moduleUrl = "https://haneoka.org/embed/api-client.js";
+        const moduleUrl = new URL("/embed/api-client.js", import.meta.env.PUBLIC_HANEOKA_ORIGIN || "https://haneoka.org").href;
         return import(/* @vite-ignore */ moduleUrl);
       } });
       root.dataset.demoBound = "ready";

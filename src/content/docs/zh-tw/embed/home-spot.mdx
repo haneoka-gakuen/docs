@@ -6,6 +6,8 @@ description: 掛載本站或自帶 Three/Spine 場景，選擇角色、重播並
 import DemoHomeSpot from "../../../../components/DemoHomeSpot.astro";
 
 
+
+播放器只從 `/api/v1/stories/views/home-spots/10001` 讀取所選場景。可在[場景列表](https://haneoka.org/api/v1/stories/views/home-spots)選擇含 `spine` 欄位的項目。
 `@haneoka/embed-home-spot` 在網頁容器中載入本站或作者自帶的 Three/Spine 場景，提供角色選擇、重播與 PNG 匯出。先用下面的實際示例，再接入自己的網頁。
 
 ## 第一次載入：直接操作本頁示例
@@ -20,7 +22,7 @@ import DemoHomeSpot from "../../../../components/DemoHomeSpot.astro";
 
 ## 用 ID 載入本站實際場景
 
-1. 在同一示例中點選**本站 ID**。引數會變為 `spotId: "40002"`、`server: "intl"`。
+1. 在同一示例中點選**本站 ID**。引數會變為 `spotId: "10001"`、`server: "intl"`。
 2. 點選**載入**，等待狀態顯示**已就緒**。此時角色按鈕來自實際場景圖層。
 3. 用這些按鈕選擇角色，再試**重播**、**匯出 PNG**和**退出並銷燬**。
 
@@ -33,7 +35,7 @@ import DemoHomeSpot from "../../../../components/DemoHomeSpot.astro";
 ```js
 import { mountHaneokaHomeSpot } from "https://haneoka.org/embed/home-spot.js";
 const spot = mountHaneokaHomeSpot(document.querySelector("#spot"), {
-  spotId: "40002",
+  spotId: "10001",
   server: "intl",
   locale: "zh-CN",
   ariaLabel: "車庫場景",
@@ -169,7 +171,7 @@ Haneoka 原圖示連結位於宿主邊角，在遊戲 canvas 和 PNG 之外。�
 
 ```js
 import { mountHaneokaHomeSpot } from "https://haneoka.org/embed/home-spot.js";
-const scene = mountHaneokaHomeSpot(element, {spotId:"40002",server:"intl",locale:"en"});
+const scene = mountHaneokaHomeSpot(element, {spotId:"10001",server:"intl",locale:"en"});
 await scene.ready;
 const character = scene.document.layers.find(layer => layer.characterId > 0);
 if (character) scene.update({selectedCharacterId:character.characterId});
@@ -178,7 +180,7 @@ const png = await scene.exportPng({width:512,height:288});
 await scene.dispose();
 ```
 
-穩定alias隨實際SDK部署更新，固定版本用manifest.modules；r22保留該版原始碼/佈局。當前共用署名透明底、55%圖示透明度角落懸浮，完整畫面無額外row；PNG只含canvas。SDK產物部署從原始碼生成，npm獨立釋出。
+從 `https://haneoka.org/embed/` 直接匯入模組。入口會自動載入相容的相依套件。離開頁面時呼叫 `dispose()` 釋放播放器資源。
 
 ## mountHomeSpot/便捷mount完整引數
 

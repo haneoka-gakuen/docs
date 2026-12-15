@@ -1,6 +1,6 @@
+import { embedBase } from "./api-origin.js";
 import { demoText } from "./demo-text.js";
 import { activate, release } from "./demo-lifecycle.js";
-const sdkBase = "https://haneoka.org/embed/";
 const assetsBase = new URL("./home-spot/", import.meta.url).href;
 export function install(root) {
   const field = name => root.querySelector(`[data-spot-${name}]`);
@@ -36,7 +36,7 @@ export function install(root) {
     const value = { input, options };
     if (input === "author") Object.assign(options, { document: structuredClone(initial), assetsBase });
     if (input === "http") value.url = new URL("scene.json", assetsBase).href;
-    if (input === "haneoka") Object.assign(options, { spotId: "40002", server: "intl" });
+    if (input === "haneoka") Object.assign(options, { spotId: "10001", server: "intl" });
     write(value);
   };
   async function input(config, core, signal) {
@@ -69,7 +69,7 @@ export function install(root) {
     try {
       await activate({ root, exit }); signal.throwIfAborted(); if (current !== generation) return;
       const config = read();
-      const selectedBase = new URL(config.sdkBase ?? sdkBase);
+      const selectedBase = new URL(config.sdkBase ?? embedBase);
       if (!/^https?:$/.test(selectedBase.protocol) || selectedBase.search || selectedBase.hash) throw new TypeError("sdkBase must be an absolute HTTP(S) directory");
       if (!selectedBase.pathname.endsWith("/")) selectedBase.pathname += "/";
       const moduleBase = selectedBase.href;
@@ -97,7 +97,7 @@ export function install(root) {
   field("replay").addEventListener("click", () => { void action("replay", player => player.replay()); });
   field("resize").addEventListener("click", () => { void action("resize", player => player.resize()); });
   field("replace").addEventListener("click", () => { void action("load", async player => {
-    const config = read(), moduleBase = new URL(config.sdkBase ?? sdkBase).href.replace(/\/?$/, "/"), core = await import(`${moduleBase}core.js`);
+    const config = read(), moduleBase = new URL(config.sdkBase ?? embedBase).href.replace(/\/?$/, "/"), core = await import(`${moduleBase}core.js`);
     const next = config.input === "haneoka" ? { source: (await import(`${moduleBase}home-spot.js`)).haneokaHomeSpotSource(config.options) } : await input(config, core, controller.signal);
     if (next.resolveResource) throw new Error(text("Use Load to apply a new file resource mapping", "文件映射变更请使用加载按钮"));
     await player.load(next); renderCharacters();

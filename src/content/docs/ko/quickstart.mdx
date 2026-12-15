@@ -1,58 +1,62 @@
 ---
 title: 빠른 시작
-description: 첫 요청을 보내고 목록을 읽고 이미지를 표시합니다.
+description: 한 번의 요청으로 내 사이트에서 게임 데이터를 불러올 수 있습니다. 이 페이지에서 먼저 실행해 보세요.
 ---
 import ApiTry from "../../../components/ApiTry.astro";
 
-API는 공개되어 있으며 키가 필요 없습니다. 이 페이지의 예제는 모두 여기서 바로 실행됩니다.
+한 번의 요청으로 내 사이트에서 게임 데이터를 불러올 수 있습니다. 이 페이지에서 먼저 실행해 보세요.
 
-## 1. 곡 하나 읽기
+## 곡 한 곡 조회
 
-<ApiTry path="/api/v1/songs/{id}" params={[{ name: "id", value: "100091" }]} query={[{ name: "server", value: "jp", options: ["jp", "intl"] }]} image="jacketUrl" locale="ko" />
+공개 데이터는 계정이나 API 키 없이 읽을 수 있습니다. 기본값은 `intl`이며 일본판은 `?server=jp`를 붙입니다. 다시 조회할 때는 `musicId`를, 이미지에는 사이트 주소와 `jacketUrl`을 사용하세요.
 
-`server`는 카탈로그를 고릅니다. `jp` 또는 기본값인 Global의 `intl`입니다. 텍스트 필드는 일본어, 영어, 번체 중국어, 간체 중국어, 한국어 순서의 배열입니다. 빈 문자열은 해당 언어 텍스트가 아직 없다는 뜻입니다.
+<ApiTry path="/api/v1/songs/{id}" params={[{ name: "id", value: "100001" }]} query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} image="jacketUrl" />
 
-## 2. 목록 읽기
-
-<ApiTry path="/api/v1/songs" query={[{ name: "server", value: "jp", options: ["jp", "intl"] }, { name: "limit", value: "3" }]} locale="ko" />
-
-목록은 `items`를 반환하고, 다음 페이지가 있으면 `nextCursor`도 반환합니다. 다음 요청의 `cursor`로 전달하세요.
-
-```js
-const base = "https://haneoka.org/api/v1/songs?server=jp&limit=100";
-const songs = [];
-let cursor = null;
-
-do {
-  const url = cursor ? `${base}&cursor=${encodeURIComponent(cursor)}` : base;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const page = await response.json();
-  songs.push(...page.items);
-  cursor = page.nextCursor;
-} while (cursor);
-
-console.log(songs.length);
+```sh
+curl -fsS https://haneoka.org/api/v1/songs/100001
 ```
 
-## 3. 페이지에 표시하기
+## 카드 여러 장 조회
 
-이미지 필드는 haneoka.org의 경로입니다. 오리진을 붙이고 `referrerpolicy="no-referrer"`를 지정하세요. 다른 사이트를 리퍼러로 보내는 요청은 거부됩니다.
+`id`를 최대 100개까지 지정할 수 있습니다. 찾은 카드는 `items`에, 찾지 못한 ID는 `missing`에 들어갑니다.
+
+<ApiTry path="/api/v1/cards?id=1&id=2" />
+
+## 재킷 이미지 표시
 
 ```html
-<img id="jacket" alt="" width="240" height="240" referrerpolicy="no-referrer">
-<h1 id="title"></h1>
+<img id="jacket" width="240" height="240" alt="" referrerpolicy="no-referrer" />
 <script type="module">
   const origin = "https://haneoka.org";
-  const song = await (await fetch(`${origin}/api/v1/songs/100091?server=jp`)).json();
-  document.querySelector("#title").textContent = song.musicTitle[0];
-  document.querySelector("#jacket").src = origin + song.jacketUrl;
+  const response = await fetch(origin + "/api/v1/songs/100001", { credentials: "omit" });
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  const song = await response.json();
+  const cover = document.querySelector("#jacket");
+  cover.alt = song.musicTitle[4] || song.musicTitle.find(Boolean) || "";
+  cover.src = new URL(song.jacketUrl, origin).href;
 </script>
 ```
 
-## 다음
+## 목록 살펴보기
 
-- 카탈로그 전체 [검색](/ko/servers/search/)
-- 지역별 [랭킹과 플레이어](/ko/servers/records/) 읽기
-- [오류 처리](/ko/errors/)와 재시도
-- `fetch` 대신 [JavaScript 클라이언트](/ko/servers/client/) 사용
+`resources`에는 데이터별 개수, 목록, 상세 주소 형식, 뷰와 관련 항목이 있습니다. 응답의 경로를 사용하거나 SDK로 페이지를 순서대로 읽으세요.
+
+<ApiTry path="/api/v1/catalog" query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} />
+
+```js
+import { createHaneokaClient } from "https://haneoka.org/embed/api-client.js";
+
+const api = createHaneokaClient({ server: "intl", locale: "ko" });
+for await (const page of api.pages("songs", { limit: 20 })) {
+  for (const { id, value } of page.items) console.log(id, value.musicTitle);
+}
+```
+
+## 다음 단계
+
+- [서버와 언어](/ko/servers/releases/)
+- [공개 데이터와 CORS](/ko/conventions/)
+- [랭킹과 기록](/ko/servers/records/)
+- [JavaScript 클라이언트](/ko/servers/client/)
+- [플레이어 삽입](/ko/embed/)
+- [OpenAPI 3.1](/openapi.json)

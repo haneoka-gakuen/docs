@@ -8,66 +8,64 @@ import DemoData from "../../../../components/DemoData.astro";
 
 先[打开完整歌曲读取 HTML](/examples/api-start-zh.html)，点「读取歌曲列表」并选择一首歌，标题与封面会直接显示在页面里。保存为 index.html 并通过本地 HTTP 打开的步骤见[快速开始](/zh-cn/quickstart/)。这个入门项目使用 `https://haneoka.org/embed/api-client.js`，无需安装 npm；下文包导入与 TypeScript 片段用于已经构建的工程。
 
-`@haneoka/api-client/haneoka` 提供 createHaneokaClient，主入口 createApiClient 保留通用 HTTP 能力。使用包含 `./haneoka` 子入口的匹配版本。支持浏览器/Node Fetch，也接受宿主 `transport(Request)`。
+创建客户端时选好区服和语言，也可以在单次请求里覆盖。
 
-```ts
-import { createHaneokaClient } from "@haneoka/api-client/haneoka";
-import { ApiClientError } from "@haneoka/api-client";
-const api = createHaneokaClient({ baseUrl: "https://haneoka.org/api/v1/" });
-const controller = new AbortController();
-try {
-  const servers = await api.servers({ signal: controller.signal });
-  const song = await api.entity("songs", "100070", {
-    server: "intl", locale: "en", signal: controller.signal,
-  });
-  console.log(servers, song);
-} catch (error) {
-  if (error instanceof ApiClientError) console.error(error.code, error.status, error.requestId, error.retryable);
-  else throw error;
-}
-// 请求期间取消：controller.abort()。
+```js
+import { createHaneokaClient, ApiClientError } from "https://haneoka.org/embed/api-client.js";
+
+const api = createHaneokaClient({ server: "intl", locale: "zh-CN" });
+const song = await api.entity("songs", "100001");
+console.log(song.musicTitle, api.mediaUrl(song.jacketUrl));
 ```
-
-baseUrl 是 /api/v1/ 根。server 默认 intl，可从 servers() 的 id 读取；locale 为 ja/en/zh-TW/zh-CN/ko。返回 catalog 仍保留所有语言，自带文档的其他作者语言交给 [embed-core](../../embed/core/)。
-
-## 分页、批量与 DTO
-
-```ts
-let cursor: string | undefined;
-do {
-  const page = await api.page("songs", { server: "intl", limit: 20, ...(cursor ? { cursor } : {}) });
-  for (const entry of page.items) console.log(entry.id, entry.value);
-  cursor = page.nextCursor ?? undefined;
-} while (cursor !== undefined);
-const batch = await api.batch("songs", ["100001", "100070"], { server: "intl" });
-console.log(batch.items, batch.missing);
-```
-
-page 默认 limit50，验证 ID、页大小、cursor 与 snapshot identity；短页/空页仍可能继续。batch 接受 1–100 个输入 ID 并返回 items/missing。两者可用 manifest 声明的 view 参数。
-
-index 读取完整索引，entity 读取一项，relation(resource,relation,key,scope) 读取关系；relation 不接受 view。都支持 signal 和 decode(value:unknown)，默认返回 JSON 类型，decode 校验并给出业务 DTO 类型。校验失败使用 invalid_payload。
-
-release 只使用服务返回的 immutable ID；客户端自动切到 /servers/\{server\}/...，普通 alias 不支持 release。chartImageUrl 只构造当前图片 URL，不下载二进制：
-
-```ts
-const url = api.chartImageUrl("100070", "expert", {
-  server: "intl", locale: "en", format: "svg", height: 720, download: false,
-});
-```
-
-## 错误与传输
-
-ApiClientError 保存 method/url/status/code/requestId/details/retryable。取消为 request_aborted 且不可重试，HTML/坏 JSON 错误页仍保留 HTTP status；成功响应的格式错误为 invalid_content_type、invalid_json 或 invalid_payload。客户端不自动重试。
-
-构造时可提供 headers 或 transport，只向预期 origin 发送身份凭据。公开资料无需 session。图片 bytes 或 [排行接口](../records/) 的独立 error shape 可用通用客户端 response() 或原生 fetch。
-
-## 在此运行客户端
-
-选择用法、修改 JSON，再点击**加载并运行**。每个预设调用对应的真实客户端方法；分页会将 nextCursor 写回编辑器供下一次点击。client 是构造参数，scope 是资料读取参数，request 是通用 HTTP 参数；validateMusicId:true 启用示例里的实体校验 callback。读取演示接受 GET/HEAD，记录 URL/status，不记录 header 值。
 
 <DemoData kind="api" locale="zh-CN" />
 
-示例在点击运行后动态导入已上线的 `https://haneoka.org/embed/api-client.js`，直接使用官方客户端。SDK 由已提交源码在部署时构建；当前不可变版本以 [manifest](https://haneoka.org/embed/manifest.json) 的 release 与 modules 为准。npm仍是独立发布步骤。
+## 分页读取
+
+```js
+for await (const page of api.pages("songs", { limit: 20 })) {
+  for (const entry of page.items) console.log(entry.id, entry.value.musicTitle);
+}
+
+const { items, missing } = await api.batch("cards", ["1", "2"]);
+console.log(items, missing);
+```
+
+一页可能少于 `limit` 条，甚至是空的。只要 `nextCursor` 还有值，就保持区服、数据类型和视图不变，继续读取。只有 `null` 表示结束。遇到 `invalid_cursor` 时从第一页重新开始。
+
+## 常用方法
+
+| JavaScript | 返回内容 |
+| --- | --- |
+| `api.servers()` | 可用区服 |
+| `api.catalog()` | 数据目录和视图 |
+| `api.search("MyGO", { limit: 5 })` | 跨语言搜索 |
+| `api.announcements({ includeBody: true })` | 游戏公告列表 |
+| `api.announcement(id)` | 单条游戏公告 |
+| `api.index("bands")` | 完整索引 |
+| `api.entity("songs", "100001")` | 单条详情 |
+| `api.batch("cards", ["1", "2"])` | 一次最多 100 条 |
+| `api.page("cards", { limit: 10 })` | 读取一页 |
+| `api.pages("songs", { limit: 20 })` | 按需逐页读取 |
+| `api.relation("songs", "band", "1")` | 关联条目 |
+| `api.mediaUrl(song.jacketUrl)` | 完整媒体地址 |
+| `api.chartImageUrl("100001", "expert")` | 谱面图片地址 |
+| `api.chartAssets({ bandId: 1 })` | 谱面所用的图像和声音 |
+
+## 处理错误
+
+`ApiClientError` 包含 `status`、`code`、`requestId`。服务器给出重试时间时，`retryAfter` 表示等待秒数。可以通过 `signal` 取消请求。用户取消后不要自动重试。
+
+```js
+const controller = new AbortController();
+try {
+  const hits = await api.search("MyGO", { signal: controller.signal });
+  console.log(hits.total);
+} catch (error) {
+  if (!(error instanceof ApiClientError)) throw error;
+  console.error(error.code, error.status, error.retryAfter, error.requestId);
+}
+```
 
 ## 全部构造参数
 
@@ -98,56 +96,13 @@ const general = createApiClient({ baseUrl: "https://haneoka.org/api/v1/" });
 
 | 参数 | 类型/默认 | 约束、作用与失败 |
 | --- | --- | --- |
-| resource | 必填 string 位置参数 | manifest 名称，1–64 位小写字母/数字/连字符，首尾字母数字。保留组 game/search/account/admin/announcements/auth/catalog/community/garupa/me/release/releases/servers/sources/ui-marks 拒绝。非法语法/保留组 TypeError，不存在404。 |
 | id、relation key、image songId | 对应方法必填 string | 1–256 位，首位字母数字，其余还可 . _ : ~ -；客户端编码为一段，不能含 /。非法 TypeError，缺项按端点404。 |
 | server | 可选 string；intl | 活动 slug，1–40 位小写字母数字/连字符、首尾字母数字。语法 TypeError，不活动404，与 locale 独立。 |
 | locale | 可选 ja/en/zh-TW/zh-CN/ko；省略 | 加 locale query，保留 catalog 多语字段；非法 TypeError。省略时端点协商语言，自带 embed 文档可使用其他语言。 |
-| release | 可选 string；当前版本 | 返回的 r- 加20位小写十六进制；切至 /servers/\{server\}/…，语法 TypeError，不可用404。普通 HTTP alias 拒绝 release query。 |
 | signal | 可选 AbortSignal；无 | 取消请求，传输取消为 request_aborted/status0/retryablefalse；取消后新操作使用新 controller。 |
 | view | 可选 string；canonical resource | 名称语法同 resource，供 index/entity/batch/page；非法 TypeError，缺 view404，relation 不能提供。 |
 | decode | 可选 (unknown)=&gt;T；JSON-value decoder | 同步校验/转换。index/entity/relation 整体调用，batch/page 每实体调用；抛错为 invalid_payload，ApiClientError 原样保留。泛型本身不做校验。 |
 
-## 全部资料方法
-
-| 方法 | 参数/结果 | 组合与行为 |
-| --- | --- | --- |
-| servers(scope=\{\}) | 仅 signal；Promise&lt;\{id,displayName,region\}[]&gt; | 校验 registry.releases，id 是 server slug。 |
-| index(resource,options=\{\}) | shared read options；完整 index 或 decode 值 | 可选 view，不自动分页。 |
-| entity(resource,id,options=\{\}) | 必填 ID；单项 Promise | 可选 view。 |
-| batch(resource,ids,options=\{\}) | readonly string[]；\{items:Record&lt;id,T&gt;,missing:string[]\} | 1–100 个输入 ID，重复项也先计数；空/超量/非法 ID TypeError。缺失项是 batch 成功结果。 |
-| page(resource,options=\{\}) | shared + limit/cursor；下表 envelope | 端点需 collection/view entity storage。 |
-| relation(resource,relation,key,options=\{\}) | relation 名语法同 resource，key 同 ID | 使用 manifest 关系；view+relation TypeError。现存空关系可返回\{\}，关系不存在404。 |
-| chartImageUrl(songId,difficulty,options=\{\}) | 返回 string | 同步构造，不请求，无 signal/decode。 |
-
-### 分页全部字段
-
-limit?:number 默认50，整数1–100；错误在请求前 TypeError。cursor?:string 默认无，由服务返回并原样传回，非法/错 scope 的 cursor 被端点拒绝。它固定 server/resource/view/首 release。保留 scope；快照不可用时重新取第一页。
-
-| 响应 | 类型 | 用途 |
-| --- | --- | --- |
-| items | readonly \{id:string,value:T\}[] | 不超过 limit；8分片预算可能短页/空页仍可继续。 |
-| total | 非负 safe integer | manifest 总数。 |
-| limit | 1–100整数 | 客户端要求与请求有效值相同。 |
-| nextCursor | 非空 string/null | 只有 null 结束。 |
-| release.schema | literal haneoka-resource-release-identity-v1 | envelope 版本。 |
-| release.server | string | 匹配请求/默认 server。 |
-| release.releaseId | string | 若显式给 release，必须匹配。 |
-| release.sourceId | string | 保留真实来源快照 ID。 |
-
-客户端校验 envelope/ID/snapshot，不重排或自动翻页。batch 与 page 的方法参数分离，端点禁止 id 批量混分页。
-
-### 图片 URL 全部参数
-
-| 字段 | 默认/范围 | 作用/错误 |
-| --- | --- | --- |
-| difficulty | 必填 easy/normal/hard/expert/special/master | 非法 TypeError；端点要求该曲有该难度。 |
-| server | 可选，intl | 同 scope slug 校验。 |
-| locale | 可选支持语言 | 图片文字语言。 |
-| format | 可选 svg/png，svg | 非法 TypeError。 |
-| height | 可选整数360–1440；省略时端点720 | 谱面段高，非法 TypeError；最终画布尺寸看响应头。 |
-| download | 可选 boolean；省略 | true→1、false→0；省略沿端点 attachment 默认。 |
-
-没有 release/view/decode/signal 图片选项。获取字节需单独 fetch；[谱面图片](../chart-images/)说明字体/渲染部署和错误。
 
 ## 通用 HTTP 全部参数和方法
 
@@ -169,7 +124,7 @@ const dto = await general.request("songs/100070", {
   headers: { Accept: "application/json" }, signal: new AbortController().signal,
 });
 const raw = await general.response("songs/100070", { method: "HEAD" });
-console.log(raw.status, raw.headers.get("X-Haneoka-Release-Id"));
+console.log(raw.status, raw.headers.get("ETag"));
 console.log(general.url("songs", { id: ["100001", "100070"] }));
 ```
 
@@ -178,17 +133,3 @@ console.log(general.url("songs", { id: ["100001", "100070"] }));
 ApiClientError 扩展 Error，公开 name/message/继承 cause/code/details/method/url/status/可选requestId/retryable。HTTP 使用返回 error.code/message/details，HTML/坏错误 JSON 回退 http_STATUS 并保留status；requestId 来自 X-Request-Id。网络失败 status0/network_error/retryabletrue，取消 request_aborted/retryablefalse；HTTP408/429/5xx 标记可重试。成功响应格式/校验失败分别 invalid_content_type/invalid_json/invalid_payload，客户端不自动重试。
 
 自定义传输可构造：code/message/method/url 必填，cause/details/requestId 可选，retryable 默认false，status 默认0。此客户端没有 subscribe/events/dispose，结果通过 Promise/Response 提供，AbortController 与响应流归调用方。
-
-包的 ./browser 源码入口合并 createApiClient、ApiClientError 和 createHaneokaClient，没有额外参数或浏览器副作用；官方托管 facade 的出口以实际 release manifest 为准。
-
-## 当前官方浏览器模块
-
-稳定地址为 `https://haneoka.org/embed/{name}.js`，name 可用 api-client、core、vega、cassiopeia、home-spot、vega-theme。需要固定版本时，读取 [manifest](https://haneoka.org/embed/manifest.json)，将同一响应中的 modules 路径基于 `https://haneoka.org/embed/` 解析。旧版本的固定地址保留其对应行为。
-
-```js
-import { createHaneokaClient } from "https://haneoka.org/embed/api-client.js";
-const api = createHaneokaClient();
-console.log(await api.entity("songs", "100070", { server: "intl", locale: "en" }));
-```
-
-当前生产版本由 manifest 标识；稳定入口随新版本更新，manifest 中的固定路径保持对应版本行为。

@@ -1,5 +1,8 @@
 const locales = ["ja", "ko", "zh-TW"];
 const labels = {
+  "Catalog": ["データ一覧", "카탈로그", "資料目錄"],
+  "Search": ["検索", "검색", "搜尋"],
+  "Game announcements": ["ゲーム内お知らせ", "게임 공지", "遊戲公告"],
   "Runnable chart image example": ["譜面画像の実行例", "채보 이미지 실행 예제", "譜面圖片實際範例"],
   "Edit JSON, then request. The response shows real status, dimensions and cache headers; a successful GET previews the image and offers the returned bytes for download.": ["JSON を編集してリクエストします。応答には実際のステータス、寸法、キャッシュヘッダーが表示され、GET が成功すると画像のプレビューと応答のダウンロードができます。", "JSON을 편집하고 요청합니다. 응답에는 실제 상태, 크기, 캐시 헤더가 표시되고, GET이 성공하면 이미지 미리보기와 응답 내려받기를 제공합니다.", "修改 JSON 再發送請求。回應顯示實際狀態、尺寸與快取標頭；GET 成功後預覽圖片並提供原回應下載。"],
   "Request": ["リクエスト", "요청", "請求"],
@@ -52,7 +55,7 @@ const labels = {
   "Complete original example": ["完全なオリジナル例", "완전한 원본 예제", "完整原創範例"],
   "JSON address": ["JSON のアドレス", "JSON 주소", "JSON 位址"],
   "My JSON file": ["自分の JSON ファイル", "내 JSON 파일", "自己的 JSON 檔案"],
-  "Start with the complete original file. Load it, then press Play to read the first line.": ["完全なオリジナルファイルから始めます。読み込んで再生を押すと最初の行を読めます。", "완전한 원본 파일로 시작합니다. 불러온 뒤 재생을 누르면 첫 줄을 읽을 수 있습니다.", "從完整原創檔案開始。載入後點擊播放讀第一句。"],
+  "Load the example and press Play to watch the chart.": ["例を読み込み、再生を押すと譜面を確認できます。", "예시를 불러온 뒤 재생을 눌러 채보를 확인하세요.", "載入範例後按下播放，即可觀看譜面。"],
   "Open complete JSON": ["完全な JSON を開く", "완전한 JSON 열기", "開啟完整 JSON"],
   "Download JSON": ["JSON をダウンロード", "JSON 내려받기", "下載 JSON"],
   "Read the published Treasure story and its referenced game assets. The adapter prepares its runtime and model data for you.": ["公開済みの Treasure ストーリーと参照されるゲームアセットを読み込みます。ランタイムとモデルのデータはアダプターが準備します。", "공개된 Treasure 스토리와 참조된 게임 에셋을 읽습니다. 런타임과 모델 데이터는 어댑터가 준비합니다.", "讀取本站已發布的「寶物」劇情及它引用的遊戲素材。無需自己拼接模型與執行資料。"],

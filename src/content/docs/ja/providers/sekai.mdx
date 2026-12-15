@@ -1,0 +1,22 @@
+---
+title: Project SEKAI
+description: プロジェクトセカイには独自の楽曲、ストーリー、モデル ID があります。最初に地域を選び、関連するメディアも同じ地域で取得します。
+---
+import ApiTry from "../../../../components/ApiTry.astro";
+
+プロジェクトセカイには独自の楽曲、ストーリー、モデル ID があります。最初に地域を選び、関連するメディアも同じ地域で取得します。
+
+<ApiTry path="/api/v1/sekai/{region}/songs/{id}" params={[{ name: "region", value: "jp", options: ["jp", "en", "tw", "cn", "kr"] }, { name: "id", value: "1" }]} />
+
+一覧のキーを URL の末尾に指定します。Live2D は `id` を繰り返して最大64件取得できます。メディアの相対パスの基準は `https://haneoka.org` です。
+
+```http
+GET /api/v1/sekai/{region}/songs
+GET /api/v1/sekai/{region}/songs/{id}
+GET /api/v1/sekai/{region}/bands
+GET /api/v1/sekai/{region}/stories/{section}
+GET /api/v1/sekai/{region}/stories/{storyId}
+GET /api/v1/sekai/{region}/live2d?id={id}
+```
+
+<ApiTry path="/api/v1/sekai/{region}/stories/{section}" params={[{ name: "region", value: "jp", options: ["jp", "en", "tw", "cn", "kr"] }, { name: "section", value: "unit", options: ["event", "unit", "character", "card", "area", "special", "mysekai", "live"] }]} />

@@ -2,13 +2,13 @@ import { L } from "../i18n.mjs";
 import { P } from "../params.mjs";
 
 const params = [
-  P.release,
+  { name: "skillWindow", in: "query", type: "number", schema: { type: "number", enum: [5, 5.25, 5.5, 5.75, 6, 6.25, 6.5, 6.75, 7, 7.5, 8, 8.5, 9, 10] }, default: 5, desc: L("Skill duration in seconds.", "スキルの効果時間（秒）。", "스킬 지속 시간(초).", "技能持续秒数。", "技能持續秒數。") },
   { name: "timeZone", in: "query", type: "string", default: "Asia/Tokyo", desc: L("IANA time zone for release dates. Use your browser time zone to match its download.", "公開日の IANA タイムゾーン。ブラウザーと揃えるには同じゾーンを指定。", "공개 시각의 IANA 시간대. 브라우저 다운로드와 맞추려면 같은 시간대를 지정하세요.", "发布时间的 IANA 时区；与网页下载对照时传入浏览器时区。", "發布時間的 IANA 時區；與網頁下載比對時傳入瀏覽器時區。") },
   { name: "songId", in: "path", type: "string", required: true, desc: L("Song ID (`musicId`) from the `songs` resource.", "`songs` リソースの楽曲 ID（`musicId`）。", "`songs` 리소스의 곡 ID(`musicId`).", "`songs` 资源中的歌曲 ID（`musicId`）。", "`songs` 資源中的歌曲 ID（`musicId`）。") },
   { name: "difficulty", in: "path", type: "string", schema: { type: "string", enum: ["easy", "normal", "hard", "expert", "special", "master"] }, required: true, desc: L("`easy`, `normal`, `hard`, `expert`, `special` or `master` — must exist in the song's `difficulty[].difficultyName`.", "`easy`、`normal`、`hard`、`expert`、`special`、`master` のいずれかで、楽曲の `difficulty[].difficultyName` に存在するもの。", "`easy`, `normal`, `hard`, `expert`, `special`, `master` 중 곡의 `difficulty[].difficultyName`에 있는 값.", "`easy`、`normal`、`hard`、`expert`、`special` 或 `master`，且须存在于歌曲的 `difficulty[].difficultyName` 中。", "`easy`、`normal`、`hard`、`expert`、`special` 或 `master`，且須存在於歌曲的 `difficulty[].difficultyName` 中。") },
   { name: "format", in: "path", type: "string", schema: { type: "string", enum: ["png", "svg"] }, required: true, desc: L("Native `png`, or `svg` embedding the same PNG.", "原生 PNG、または同じ PNG を内包する SVG。", "원본 소재 PNG 또는 같은 PNG를 포함한 SVG.", "原生素材 PNG，或内嵌同一 PNG 的 SVG。", "原生素材 PNG，或內嵌同一 PNG 的 SVG。") },
   { name: "locale", in: "query", type: "string", required: false, desc: L("Language of the title and band name: `ja`, `en`, `zh-TW`, `zh-CN` or `ko`. Defaults to the `Accept-Language` negotiation.", "タイトルとバンド名の言語：`ja`、`en`、`zh-TW`、`zh-CN`、`ko`。既定は `Accept-Language` による判定。", "제목과 밴드 이름의 언어: `ja`, `en`, `zh-TW`, `zh-CN`, `ko`. 기본값은 `Accept-Language` 협상.", "标题与乐队名的语言：`ja`、`en`、`zh-TW`、`zh-CN` 或 `ko`。默认按 `Accept-Language` 协商。", "標題與樂團名稱的語言：`ja`、`en`、`zh-TW`、`zh-CN` 或 `ko`。預設依 `Accept-Language` 協商。") },
-  { name: "height", in: "query", type: "integer", schema: { type: "integer", minimum: 360, maximum: 1440 }, required: false, default: 720, desc: L("Height of each chart column in pixels, 360–1440. The finished image is taller because it adds a header; read `X-Haneoka-Image-Width` / `-Height`.", "譜面列の高さ（px、360〜1440）。ヘッダーが加わるため完成画像はより高くなります。`X-Haneoka-Image-Width`／`-Height` を参照してください。", "채보 열의 높이(px, 360~1440). 헤더가 더해져 최종 이미지는 더 높습니다. `X-Haneoka-Image-Width`/`-Height`를 확인하세요.", "每列谱面的高度（像素，360–1440）。成图会加上标题栏而更高，请读取 `X-Haneoka-Image-Width` / `-Height`。", "每欄譜面的高度（像素，360–1440）。成圖會加上標題列而更高，請讀取 `X-Haneoka-Image-Width` / `-Height`。") },
+  { name: "height", in: "query", type: "integer", schema: { type: "integer", minimum: 360, maximum: 1440 }, required: false, default: 1440, desc: L("Height of each chart column in pixels, 360–1440. The finished image is taller because it adds a header; read `X-Haneoka-Image-Width` / `-Height`.", "譜面列の高さ（px、360〜1440）。ヘッダーが加わるため完成画像はより高くなります。`X-Haneoka-Image-Width`／`-Height` を参照してください。", "채보 열의 높이(px, 360~1440). 헤더가 더해져 최종 이미지는 더 높습니다. `X-Haneoka-Image-Width`/`-Height`를 확인하세요.", "每列谱面的高度（像素，360–1440）。成图会加上标题栏而更高，请读取 `X-Haneoka-Image-Width` / `-Height`。", "每欄譜面的高度（像素，360–1440）。成圖會加上標題列而更高，請讀取 `X-Haneoka-Image-Width` / `-Height`。") },
   { name: "download", in: "query", type: "string", required: false, default: "1", desc: L("`1` sends `Content-Disposition: attachment`; `0` sends `inline` so the image can be shown in a browser tab or `<img>`.", "`1` は `Content-Disposition: attachment`、`0` は `inline` で、ブラウザーのタブや `<img>` で表示できます。", "`1`은 `Content-Disposition: attachment`, `0`은 `inline`이라 브라우저 탭이나 `<img>`에서 보여 줄 수 있습니다.", "`1` 发送 `Content-Disposition: attachment`；`0` 发送 `inline`，可在浏览器标签页或 `<img>` 中显示。", "`1` 傳送 `Content-Disposition: attachment`；`0` 傳送 `inline`，可在瀏覽器分頁或 `<img>` 中顯示。") },
 ];
 const errors = [
@@ -22,15 +22,13 @@ const headers = {
   "Content-Disposition": "inline; filename=\"Haneoka-intl-100001-expert-en.svg\"",
   "Content-Language": "en",
   "Cache-Control": "public, max-age=300, must-revalidate",
-  ETag: "\"intl:r-8da1a1f914879ac54d8a:100001:en:expert:chart-overview-native-v3:452c560d…\"",
-  "X-Haneoka-Chart-Renderer": "chart-overview-native-v3",
-  "X-Haneoka-Image-Width": "5360",
-  "X-Haneoka-Image-Height": "2144",
-  "X-Haneoka-Release-Id": "r-8da1a1f914879ac54d8a",
+  ETag: `"71a2aebe…9edec0"`,
+  "X-Haneoka-Image-Width": "3476",
+  "X-Haneoka-Image-Height": "3590",
   "X-Haneoka-Server": "intl",
 };
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" lang="en" width="5360" height="2144" viewBox="0 0 5360 2144">
-<image width="5360" height="2144" href="data:image/png;base64,…"/>
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" lang="en" width="3476" height="3590" viewBox="0 0 3476 3590">
+<image width="3476" height="3590" href="data:image/png;base64,…"/>
 </svg>`;
 
 export default {
@@ -44,11 +42,11 @@ export default {
     "把目前版本的任意譜面繪製為便於分享的 SVG 或 PNG 總覽圖。",
   ),
   intro: L(
-    "Uses the same native note atlas, ribbons, jacket, icons, fonts and image layout as the website download. Pin a release for reproducible inputs. PNG is rendered by a browser service; SVG contains that same PNG. The complete chart is arranged in columns. Device-side export is available in the [local computation guide](/guides/local-computation/). ETag revalidation includes the release, image options and content hash.",
-    "サイトのダウンロードと同じ音符アトラス、スライド、ジャケット、アイコン、フォント、レイアウトを使います。入力を固定するには release を指定します。ブラウザーサービスで PNG を生成し、SVG には同じ PNG を内包します。譜面全体を列に配置します。端末での出力は[ローカル計算](/guides/local-computation/)を参照してください。ETag には release、画像設定、内容ハッシュが入ります。",
-    "사이트 다운로드와 같은 음표 아틀라스·슬라이드·재킷·아이콘·글꼴·레이아웃을 사용합니다. release를 고정하면 입력을 재현할 수 있습니다. 브라우저 서비스에서 PNG를 생성하고 SVG에는 같은 PNG를 넣습니다. 전체 채보를 열로 배치합니다. 기기 내보내기는 [로컬 계산](/guides/local-computation/)을 확인하세요. ETag에는 release·이미지 옵션·내용 해시가 포함됩니다.",
-    "与网页下载共用原生音符图集、滑条、封面、图标、字体与图片排版。固定 release 可复现输入；浏览器服务生成 PNG，SVG 内嵌同一 PNG。整张谱面分栏排布。设备端导出见[本地计算指南](/guides/local-computation/)。ETag 包含版本、图片选项与内容哈希。",
-    "與網頁下載共用原生音符圖集、滑條、封面、圖示、字型與圖片排版。固定 release 可重現輸入；瀏覽器服務產生 PNG，SVG 內嵌相同 PNG。整張譜面分欄排列。裝置端匯出見[本機計算指南](/guides/local-computation/)。ETag 包含版本、圖片選項與內容雜湊。",
+    "The website and the API use the same layout, notes, jackets and fonts. SVG contains the same PNG. You can also [export in your browser](/guides/local-computation/).",
+    "ウェブ版と同じ配置、ノーツ、ジャケット、フォントです。SVG には同じ PNG が入ります。[ブラウザーでの画像出力](/guides/local-computation/)もできます。",
+    "웹사이트와 같은 레이아웃, 노트, 재킷과 글꼴을 사용합니다. SVG는 동일한 PNG를 담습니다. [브라우저에서도 내보낼 수 있습니다](/guides/local-computation/).",
+    "与网站共用排版、按键、封面和字体。SVG 内嵌同一张 PNG。也可以[在浏览器本地导出](/guides/local-computation/)。",
+    "與網站共用排版、按鍵、封面與字型。SVG 內嵌同一張 PNG。也可以[在瀏覽器匯出](/guides/local-computation/)。",
   ),
   sections: [
     {

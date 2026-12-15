@@ -10,6 +10,11 @@ export default defineConfig({
       description:
         "Public API and JavaScript embedding guides for Haneoka catalogs, stories, charts, scenes and community services.",
       favicon: "/favicon.svg",
+      head: [
+        { tag: "link", attrs: { rel: "service-desc", type: "application/json", href: "/openapi.json" } },
+        { tag: "link", attrs: { rel: "describedby", type: "text/plain", href: "/llms.txt" } },
+        { tag: "meta", attrs: { name: "haneoka-api-origin", content: new URL(process.env.PUBLIC_HANEOKA_ORIGIN || "https://haneoka.org").origin } },
+      ],
       customCss: ["./src/styles/md3.css", "./src/styles/api-reference.css"],
       components: { SocialIcons: "./src/components/MainSiteSocialLinks.astro" },
       social: [
@@ -32,7 +37,7 @@ export default defineConfig({
         {
           label: "Game data",
           translations: { "zh-CN": "游戏数据", "zh-TW": "遊戲資料", ja: "ゲームデータ", ko: "게임 데이터" },
-          items: ["servers/catalog", "servers/search", "servers/records", "servers/announcements", "servers/media", "servers/releases", "servers/sources", "servers/client", "providers/bestdori"],
+          items: ["servers/releases", "servers/catalog", "servers/client", "servers/search", "servers/records", "servers/announcements", "servers/media", "servers/sources", "servers/game-client", "providers/bestdori", "providers/sekai"],
         },
         {
           label: "Images and computation",

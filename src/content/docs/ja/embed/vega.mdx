@@ -314,7 +314,7 @@ const viewer = await ModelPlayer.create(document.getElementById("stage"), {
 
 ランタイムは宣言された URL を解決し、台詞、ID、ソースのラベルはそのままにします。ローカルのリソースマップは Unicode を含むリテラルのパスを使います。コアローダーは所有する Blob URL を解放し、モデルプロバイダーとレンダラーはデコード済みリソースと GPU リソースを解放します。転送の既定値は CORS、資格情報なし、応答ごと 64 MiB、リソース期限 30 秒です。動的なランタイムモジュールと Core スクリプトには独自のブラウザー読み込み経路があります。
 
-すべてのプレーヤーには、[メインサイト](https://haneoka.org/)へリンクする半透明の Haneoka アイコンが、最初は左上に表示されます。`brandingCorner: "top-right"` で移動できます。オーバーレイはシーン全体の領域を保ちます。ストーリーとアセットの著作権とライセンスはそれぞれのものです。
+流れ星のボタンから [Haneoka](https://haneoka.org/) を開けます。マウスを合わせるか Tab キーで選択するとサイト名が表示されます。32 px のアイコンに 48 px のタッチ領域を設け、再生画面の大きさを保ちます。 `brandingCorner` で左上または右上を選べます。
 
 バンドルするアプリケーションでは、パッケージ名は `@haneoka/embed-vega` で、テーマと Haneoka ヘルパーにもパッケージのサブエントリがあります。npm での公開は未完了です。このチュートリアルではホストされたブラウザーモジュールを使ってください。[ソースリポジトリ](https://github.com/haneoka-gakuen/haneoka/tree/main/packages/embed-vega)からビルドするときは、ワークスペースの依存関係をインストールしてビルドしてからパックします。テーマのフォントとスプライトのアセットはビルド済みモジュールと一緒に置きます。連携できる全体は下のパラメーター一覧にあります。
 
@@ -351,14 +351,13 @@ const viewer = await ModelPlayer.create(document.getElementById("stage"), {
 | snapshot | StoryEmbedSnapshot | phase は loading/ready/cancelled/error/disposed、playing/paused/finished/seeking、commandIndex/commandCount/progress。ラッパーの phase はこのハンドルを表す。 |
 | player | VegaPlayerHandle または undefined | 子への高度なアクセス。寿命はホストのハンドルが所有する。 |
 | stage | manifest/modules/runtime/data/resources/ready | 現在の準備段階。自分の読み込みラベルに使える。 |
-| release | 文字列または undefined | マニフェスト読み込み後に選ばれた不変の SDK リリース。 |
 | play/pause/next | ()=&gt;void | ready が必要で、なければ Error。委譲した再生のエラーは子の error イベントを使う。 |
 | seek | (ratio:number)=&gt;Promise&lt;number&gt; | 有限の 0~1 のコマンド経路の進行。復元した境界を返す。子の範囲・ライフサイクルエラーは意味を保つ。 |
 | subscribe | (listener)=&gt;unsubscribe | 以後の HaneokaStoryEvent を受け取る。破棄後の購読は Error。 |
 | cancel | ()=&gt;void | 読み込み中の起動を終了する。ready 後は dispose を使う。 |
 | dispose | ()=&gt;Promise&lt;void&gt; | 冪等。キャンセルし、起動の後始末を待ち、子とローダーを破棄し、コンテナーの登録を解除する。後始末の失敗は AggregateError で拒否しうる。再利用前に待つ。 |
 
-stage イベントは `{type:"stage",stage,release?}` です。load/state/seek/error の形は下の mountStory と同じです。公開モジュールマニフェストとランタイム記述子は同じリリースに属します。不正なモジュールパス、ランタイム記述子のハッシュ・長さの不一致、配布オリジン外のランタイムパス、インポートの失敗、リソースエラーは ready を拒否します。起動に失敗すると子と登録が片付けられるので、ホストは新しいハンドルを作れます。自分のライフサイクルを閉じるため、失敗したハンドルも破棄してください。
+エピソード、再生データ、出演する Live2D モデルだけを取得します。モデルはまとめて取得します。読み込み状況は `{ type: "stage", stage }` で確認できます。
 
 ## mountStory の全オプション
 
@@ -383,7 +382,7 @@ stage イベントは `{type:"stage",stage,release?}` です。load/state/seek/e
 | maxBytes | 正の安全な整数;67108864 | ドキュメント・リソースごとのデコード済みバイト数。不正な値は RangeError。GPU・キャッシュ合算の予算ではない。 |
 | onListenerError | 任意の (unknown)→void | オブザーバーエラーの受け口。再生結果から隔離される。 |
 | theme | portable/haneoka;portable | Haneoka にはテーマ・シェルプラグインが必要。寄与がなければ ready を拒否する。 |
-| brandingCorner | top-left/top-right;top-left | フルサイズのシーン上に常時表示される半透明の角のクレジット。非表示にするオプションはない。 |
+| brandingCorner | `top-left` / `top-right` | `brandingCorner` で左上または右上を選べます。 |
 | shell | false または VegaPlayerShellOptions | portable の既定は false、Haneoka の既定は `{initialScreen:"game"}`。全フィールドは下記。 |
 | plugins | readonly VegaPlugin[];[] | richtext、portable UI、Three、リソースアダプターの後に追加されるプロバイダー・コマンド。実際のプラグインの setup/manifest/contributions が必要。setup・依存の失敗は ready を拒否する。 |
 | renderer | ThreeRendererPluginOptions;\{\} | レンダラーとポストテクスチャの全設定は下記。 |
@@ -424,7 +423,7 @@ stage イベントは `{type:"stage",stage,release?}` です。load/state/seek/e
 | subtitlesEnabled | 真偽値/true | 利用できる字幕を表示する。 |
 | bgmEnabled | 真偽値/true | BGM の有効設定。 |
 
-有限でない数値設定は代替値を使い、真偽値設定は正規化されます。不明なシェル設定キーは設定時に RangeError です。`webText` は公開ソースリビジョン engine1916c57/theme1d5b20e/shell436ade8 にあります。対応するビルドか、それらのリビジョンを含む後の CDN 記録を使ってください。旧 r22 プレーヤーを明示的に固定するなら、そのリビジョンが対応する設定を使います。対応するシェルでは、生成時に `shell.initialSettings.webText` を設定するか、ready 後に `story.player.shell.setSetting("webText", true)` を呼びます。
+`https://haneoka.org/embed/` から直接インポートします。必要なモジュールの組み合わせは自動で決まります。ページを離れるときは `dispose()` で解放してください。
 
 ## レンダラーのネストオプション
 
@@ -467,4 +466,4 @@ AdvStory には commands(このマウントで必須)、任意の runtime と lo
 
 イベントは `{type:"load",event:EmbedEvent}`、`{type:"state",snapshot}`、`{type:"seek",commandIndex}`、`{type:"error",error}` です。load イベントのフィールドはコアに従います。state は変更されたスナップショットを 100ms ごとと操作時に公開します。リスナーの例外は隔離されます。破棄は phase disposed で完了し、その state/load イベントは生成時のリスナーが観測できます。リソース・ソース・プラグインの失敗は実際のエラーを保ち、キャンセルは signal.reason で拒否します。この埋め込みは第二のエラーコード体系を加えません。
 
-このページは安定エイリアスを使います。古い不変の r22 プレーヤーは専用行のクレジットレイアウトを保ちます。リビジョンを明示的に固定するときは、エンジン、テーマ、シェル、ランタイムのバージョンの互換を保ってください。
+`https://haneoka.org/embed/` から直接インポートします。必要なモジュールの組み合わせは自動で決まります。ページを離れるときは `dispose()` で解放してください。

@@ -6,6 +6,8 @@ description: Mount a Three/Spine scene, bring your own resources, select charact
 import DemoHomeSpot from "../../../components/DemoHomeSpot.astro";
 
 
+
+The player reads just one scene from `/api/v1/stories/views/home-spots/10001`. Choose an entry that includes `spine`. The [scene list](https://haneoka.org/api/v1/stories/views/home-spots) contains the available IDs.
 `@haneoka/embed-home-spot` mounts a Three/Spine scene inside a container on your website. It accepts a scene you author or a current public Home Spot selected by ID. The public scene provider owns the camera, authored animation, layer composition, hit testing, decoded assets and WebGL lifecycle. The embed connects portable data sources and encoded resource bytes to that provider.
 
 
@@ -21,7 +23,7 @@ The runtime loads after your click. This path uses the public browser module and
 
 ## Load a real Haneoka scene
 
-1. In the same example, click **Haneoka ID**. The JSON changes to `spotId: "40002"` and `server: "intl"`.
+1. In the same example, click **Haneoka ID**. The JSON changes to `spotId: "10001"` and `server: "intl"`.
 2. Click **Load** and wait for **Ready**. The character buttons now come from this scene's actual layers.
 3. Use those buttons for selection, then try **Replay**, **Export PNG** and **Exit and dispose**.
 
@@ -35,7 +37,7 @@ For integration in your own application, provide a container and import the host
 import { mountHaneokaHomeSpot } from "https://haneoka.org/embed/home-spot.js";
 
 const spot = mountHaneokaHomeSpot(document.querySelector("#spot"), {
-  spotId: "40002",
+  spotId: "10001",
   server: "intl",
   locale: "en",
   ariaLabel: "Garage scene",
@@ -192,7 +194,7 @@ The module/renderer loads only after a click. Existing instances are disposed be
 
 ```js
 import { mountHaneokaHomeSpot } from "https://haneoka.org/embed/home-spot.js";
-const scene = mountHaneokaHomeSpot(element, { spotId: "40002", server: "intl", locale: "en" });
+const scene = mountHaneokaHomeSpot(element, { spotId: "10001", server: "intl", locale: "en" });
 await scene.ready;
 const character = scene.document.layers.find(layer => layer.characterId > 0);
 if (character) scene.update({ selectedCharacterId: character.characterId });
@@ -201,7 +203,7 @@ const png = await scene.exportPng({ width: 512, height: 288 });
 await scene.dispose();
 ```
 
-Stable aliases adopt the actual deployed SDK. Pin a verified release through manifest.modules; immutable r22 remains available with its own source/layout behavior. Current shared branding uses a transparent background and55% icon opacity in the scene corner, over the full viewport. Capture exports only the scene canvas. SDK artifacts are produced during deployment from source; npm is a separate publication step.
+Import a module directly from `https://haneoka.org/embed/`. The stable entry chooses compatible dependencies automatically. Each player owns its resources until you call `dispose()`.
 
 ## Every mountHomeSpot / public mount option
 

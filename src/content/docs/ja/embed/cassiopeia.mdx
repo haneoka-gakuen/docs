@@ -6,6 +6,30 @@ description: 現在のデータや自作のデータで譜面プレーヤーを�
 import DemoPlayer from "../../../../components/DemoPlayer.astro";
 import DocsDisclosure from "../../../../components/DocsDisclosure.astro";
 
+## 曲 ID で再生する
+
+曲 ID と難易度を指定すると、譜面、音源、ノーツ、バンドの軽量ステージを読み込みます。ウェブ版と同じく背景にジャケットを合成します。背景を省くときは `stage: false` にしてください。`ready` の後、ボタン操作で `play()` を実行します。
+
+```html
+<div id="chart" style="width:100%;aspect-ratio:16/9"></div>
+<button type="button" id="play" disabled>再生</button>
+<script type="module">
+  import { mountHaneokaChart } from "https://haneoka.org/embed/cassiopeia.js";
+  const play = document.querySelector("#play");
+  const player = mountHaneokaChart(document.querySelector("#chart"), {
+    server: "intl", locale: "ja", songId: "100001", difficulty: "expert"
+  });
+  await player.ready;
+  play.disabled = false;
+  play.onclick = () => player.play();
+  window.addEventListener("pagehide", event => {
+    if (!event.persisted) player.dispose();
+  });
+</script>
+```
+
+<DemoPlayer kind="chart" locale="ja" />
+
 [完全なサンプル chart.json](/examples/chart.json) は、用意した [original-tone.wav](/examples/original-tone.wav) を参照します。ダウンロードするときは両方のファイルを一緒に置いてください。このページのオリジナルの図は例の rendererAdapter を使います。公開のゲームテーマを使う方法は下にあります。
 
 
@@ -40,7 +64,7 @@ my-chart/
 <p><a href="https://haneoka.org/">Haneoka</a></p><h1>Watch a Cassiopeia chart</h1>
 <p>Keep chart.json and original-tone.wav beside this HTML for the original eight-second sample.</p>
 <button id="load-example">Load my chart.json</button>
-<label>Haneoka song ID <input id="song-id" value="100070"></label>
+<label>Haneoka song ID <input id="song-id" value="100001"></label>
 <label>Difficulty <select id="difficulty"><option>easy</option><option>normal</option><option>hard</option><option selected>expert</option><option>special</option><option>master</option></select></label>
 <button id="load-game">Load Haneoka song</button><button id="cancel" disabled>Cancel loading</button><button id="close">Close player</button>
 <p id="status" role="status" aria-live="polite">Choose a source and load it.</p>
@@ -136,14 +160,14 @@ window.addEventListener("pagehide", () => { void dispose().catch(() => {}); }, {
 
 ## 2. 実際の Haneoka の楽曲を読み込む
 
-同じ HTML で、楽曲 ID `100070` と難易度 `expert` のまま **Load Haneoka song** をクリックします。**Ready** のあとに **Play** をクリックします。このソースは現在の楽曲を読み、返された譜面ファイルを解析し、返された音楽の URL を使います。ID は [API のスターター](/examples/api-start.html)にある楽曲に変えられますが、選んだ難易度がその楽曲に存在する必要があります。ソースを切り替える前にプレーヤーを閉じてください。
+同じ HTML で、楽曲 ID `100001` と難易度 `expert` のまま **Load Haneoka song** をクリックします。**Ready** のあとに **Play** をクリックします。このソースは現在の楽曲を読み、返された譜面ファイルを解析し、返された音楽の URL を使います。ID は [API のスターター](/examples/api-start.html)にある楽曲に変えられますが、選んだ難易度がその楽曲に存在する必要があります。ソースを切り替える前にプレーヤーを閉じてください。
 
 ソースとテーマは独立したファクトリーです。完全な HTML はそれらの公開ブラウザー用エントリーを使います。
 
 ```js
 import { mountChart, haneokaChartSource, haneokaChartTheme } from "https://haneoka.org/embed/cassiopeia.js";
 const chart = mountChart(container, {
-  source: haneokaChartSource({ songId: "100070", difficulty: "expert" }),
+  source: haneokaChartSource({ songId: "100001", difficulty: "expert" }),
   theme: haneokaChartTheme(), server: "intl", locale: "en", mode: "watch",
 });
 await chart.ready;
@@ -279,20 +303,20 @@ const handle = mountChart(element, {
 
 ## Haneoka のクレジット表示
 
-ホストは、透明な背景と不透明度 55% の SVG で、元の Haneoka のアイコンを全面のプレーヤーの左上に浮かせて表示します。全画面やテーマの変更にもプレーヤーに追従し、破棄すると取り除かれます。自作のコンテンツは独自のライセンスのままです。
+流れ星のボタンから [Haneoka](https://haneoka.org/) を開けます。マウスを合わせるか Tab キーで選択するとサイト名が表示されます。32 px のアイコンに 48 px のタッチ領域を設け、再生画面の大きさを保ちます。 ボタンはスコアの下に配置し、ノーツの操作範囲を空けています。
 
 ## このページの実際の譜面アプリケーション
 
 まず 8 秒のオリジナルの譜面を読み込みます。そのレンダラーは、Cassiopeia の実際のセッションと MediaClock で動く自作の Canvas のアダプターで、生成した静かな WAV の Blob を使います。組み込み方を示すもので、ゲームの見た目のスキンではありません。HTTP は[この譜面 JSON](/examples/chart.json) を、ローカル JSON は選んだ File を読み込みます。Haneoka のデータを選ぶと、実際の楽曲のソースとネイティブのテーマを使います。読み込む前に `options` を編集し、Play/Pause/Seek/setOptions を使ってください。setSkin は標準のテーマで使えます。
 
-<DemoPlayer kind="chart" locale="ja" />
+
 
 SDK のインポートとプレーヤーの作成はクリックしたときだけです。ほかの例が動いていれば先に破棄します。`input`、`publicSource`、`nativeTheme`、`url` は、実際のソース、テーマ、レンダラーのコールバックを作るアプリケーション側のフィールドです。JSON では関数を表せないため、実行できるアダプターはリンク先の例のソースにあります。5 つの言語の操作に加えて、作者のロケールのフィールドもあります。
 
 ```js
-import { mountChart, haneokaChartSource, haneokaChartTheme } from "https://haneoka.org/embed/r-22bfe102f7deb73f/cassiopeia.js";
+import { mountChart, haneokaChartSource, haneokaChartTheme } from "https://haneoka.org/embed/cassiopeia.js";
 const chart = mountChart(element, {
-  source: haneokaChartSource({ songId: "100070", difficulty: "expert" }),
+  source: haneokaChartSource({ songId: "100001", difficulty: "expert" }),
   theme: haneokaChartTheme(), server: "intl", locale: "en", mode: "watch",
 });
 await chart.ready;
@@ -300,7 +324,7 @@ await chart.play(); // call from a user's button
 await chart.dispose();
 ```
 
-動く例は安定した公式のエイリアスを使います。ホスト済みの窓口はマウント時にパッケージのスタイルシートを用意し、最後のインスタンスが破棄されると解放します。パッケージやバンドラーで使う場合は style.css を別にインポートします。r22 には nonce のオプションはありません。以降の nonce の API は、そのリリースの実際の受領記録やインターフェースから得てください。生成される CDN のファイルはデプロイのビルド成果物で、ソースはパッケージのリポジトリで管理されています。
+`https://haneoka.org/embed/` から直接インポートします。必要なモジュールの組み合わせは自動で決まります。ページを離れるときは `dispose()` で解放してください。
 
 ローカルの音楽で編集できるノーツを作るには[譜面作成のガイド](../../creation/chart-editor/)を使ってください。その Project JSON と持ち運べる音源のバックアップは、下の再生用の ChartDocument とは別のものです。
 
@@ -415,4 +439,4 @@ await chart.dispose();
 
 イベント: load\{event:EmbedEvent\}、state\{snapshot\}、player\{name,args:readonly unknown[]\}、error\{error\}。転送される標準の名前は playing、media-playing、timeupdate、duration、judgement、skill、fever、callchange で、型付きのペイロードは元のプレーヤーが定めます。timeupdate/duration は秒を使い、judgement には note/judgement/timing/diffMs/judgedAtMs/combo/maxCombo/score/scoreDelta/life が含まれます。オブザーバーの失敗は onListenerError に渡ります。ソース、通信、テーマ、デコーダーの失敗は元の Error オブジェクトのままで、埋め込みが新しいエラーコードのエンベロープを加えることはありません。同じコンテナーに再びマウントする前に破棄してください。
 
-現在のソースは、ビューポート全体の上で、透明なクレジット表示の背景、不透明度 55% のアイコン、48px の角のタッチ領域を使います。対応するビルドがデプロイされると、安定したエイリアスがこの挙動を採用します。不変の r22 のプレーヤーは以前の専用の行を確保するレイアウトのままです。明示的に固定する場合は、文書化されたそのバージョンの挙動に従ってください。
+`https://haneoka.org/embed/` から直接インポートします。必要なモジュールの組み合わせは自動で決まります。ページを離れるときは `dispose()` で解放してください。

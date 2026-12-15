@@ -1,3 +1,4 @@
+import { apiBase } from "./api-origin.js";
 import { demoText } from "./demo-text.js";
 export function install(root) {
   const field = name => root.querySelector(`[data-image-${name}]`);
@@ -24,13 +25,13 @@ export function install(root) {
       const config = read();
       const method = config.method ?? "GET";
       if (!["GET", "HEAD", "OPTIONS"].includes(method)) throw new TypeError("This image demo uses GET, HEAD or OPTIONS");
-      const base = new URL(config.apiBase ?? "https://haneoka.org/api/v1/");
+      const base = new URL(config.apiBase ?? apiBase);
       if (!base.pathname.endsWith("/")) base.pathname += "/";
       const part = value => encodeURIComponent(String(value));
       const path = `${config.scoped ? `servers/${part(config.server ?? "intl")}/` : ""}songs/${part(config.songId)}/charts/${part(config.difficulty)}/image.${part(config.format ?? "svg")}`;
       const url = new URL(path, base);
       if (!config.scoped && config.server !== undefined) url.searchParams.set("server", config.server);
-      for (const key of ["locale", "height", "download", "release"]) if (config[key] !== undefined) url.searchParams.set(key, String(config[key]));
+      for (const key of ["locale", "height", "download", "skillWindow", "timeZone"]) if (config[key] !== undefined) url.searchParams.set(key, String(config[key]));
       const headers = new Headers();
       if (config.acceptLanguage) headers.set("Accept-Language", config.acceptLanguage);
       if (config.ifNoneMatch) headers.set("If-None-Match", config.ifNoneMatch === "$last" ? etag ?? "" : config.ifNoneMatch);
@@ -48,8 +49,8 @@ export function install(root) {
         const width = Number(response.headers.get("X-Haneoka-Image-Width")) || preview.naturalWidth, height = Number(response.headers.get("X-Haneoka-Image-Height")) || preview.naturalHeight;
         if (width > 0 && height > 0) { preview.width = width; preview.height = height; }
         field("download").href = blobUrl; field("download").download = `chart-${config.songId}-${config.difficulty}.${config.format ?? "svg"}`; field("download").hidden = false;
-        status.textContent = `${response.status} · ${width}×${height} · ${blob.size} bytes`;
-      } else status.textContent = `${response.status} · ${text("Headers only", "仅响应头")}`;
+        status.textContent = `${response.status} / ${width}×${height} / ${blob.size} bytes`;
+      } else status.textContent = `${response.status} / ${text("Headers only", "仅响应头")}`;
       output.textContent = JSON.stringify(result, null, 2);
     } catch (error) { if (current === generation) { status.textContent = signal.aborted ? text("Cancelled or timed out", "已取消或超时") : error.message; output.textContent = JSON.stringify({ name: error.name, message: error.message }, null, 2); } }
     finally { if (current === generation) { field("run").disabled = false; field("cancel").disabled = true; field("stage").setAttribute("aria-busy", "false"); } }

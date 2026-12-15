@@ -1,58 +1,62 @@
 ---
 title: クイックスタート
-description: 最初のリクエストを送り、一覧を読み、画像を表示します。
+description: 公開データはお使いのサイトから1回のリクエストで取得できます。このページで同じリクエストを試せます。
 ---
 import ApiTry from "../../../components/ApiTry.astro";
 
-API は公開されており、キーは不要です。ここの例はすべてこのページ上で実行できます。
+公開データはお使いのサイトから1回のリクエストで取得できます。このページで同じリクエストを試せます。
 
-## 1. 楽曲を 1 件読む
+## 楽曲を1曲取得する
 
-<ApiTry path="/api/v1/songs/{id}" params={[{ name: "id", value: "100091" }]} query={[{ name: "server", value: "jp", options: ["jp", "intl"] }]} image="jacketUrl" locale="ja" />
+公開情報の取得にアカウントや API キーは不要です。既定は `intl` です。日本版は `?server=jp` を付けます。再取得には `musicId`、ジャケットにはサイトのオリジンと `jacketUrl` を使います。
 
-`server` はカタログを選びます。`jp`、または既定の Global を表す `intl` です。テキスト項目は日本語、英語、繁体字中国語、簡体字中国語、韓国語の順の配列です。空文字列はその言語の文章がまだないことを示します。
+<ApiTry path="/api/v1/songs/{id}" params={[{ name: "id", value: "100001" }]} query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} image="jacketUrl" />
 
-## 2. 一覧を読む
-
-<ApiTry path="/api/v1/songs" query={[{ name: "server", value: "jp", options: ["jp", "intl"] }, { name: "limit", value: "3" }]} locale="ja" />
-
-一覧は `items` を返し、続きがある間は `nextCursor` も返します。次のページではそれを `cursor` に渡します。
-
-```js
-const base = "https://haneoka.org/api/v1/songs?server=jp&limit=100";
-const songs = [];
-let cursor = null;
-
-do {
-  const url = cursor ? `${base}&cursor=${encodeURIComponent(cursor)}` : base;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const page = await response.json();
-  songs.push(...page.items);
-  cursor = page.nextCursor;
-} while (cursor);
-
-console.log(songs.length);
+```sh
+curl -fsS https://haneoka.org/api/v1/songs/100001
 ```
 
-## 3. ページに表示する
+## カードをまとめて取得する
 
-画像項目は haneoka.org 上のパスです。オリジンを付け、`referrerpolicy="no-referrer"` を指定してください。他サイトをリファラーとするリクエストは拒否されます。
+`id` を最大100個まで指定できます。見つかったカードは `items`、取得できなかった ID は `missing` に入ります。
+
+<ApiTry path="/api/v1/cards?id=1&id=2" />
+
+## ジャケットを表示する
 
 ```html
-<img id="jacket" alt="" width="240" height="240" referrerpolicy="no-referrer">
-<h1 id="title"></h1>
+<img id="jacket" width="240" height="240" alt="" referrerpolicy="no-referrer" />
 <script type="module">
   const origin = "https://haneoka.org";
-  const song = await (await fetch(`${origin}/api/v1/songs/100091?server=jp`)).json();
-  document.querySelector("#title").textContent = song.musicTitle[0];
-  document.querySelector("#jacket").src = origin + song.jacketUrl;
+  const response = await fetch(origin + "/api/v1/songs/100001", { credentials: "omit" });
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  const song = await response.json();
+  const cover = document.querySelector("#jacket");
+  cover.alt = song.musicTitle[0] || song.musicTitle.find(Boolean) || "";
+  cover.src = new URL(song.jacketUrl, origin).href;
 </script>
 ```
 
-## 次へ
+## データを探す
 
-- カタログ全体を[検索](/ja/servers/search/)
-- 各地域の[ランキングとプレイヤー](/ja/servers/records/)を読む
-- [エラー処理](/ja/errors/)と再試行
-- `fetch` の代わりに [JavaScript クライアント](/ja/servers/client/)を使う
+`resources` で種類ごとの件数、一覧、詳細の URL 形式、ビュー、関連データを確認できます。返されたパスを開くか、SDK でページを順に取得してください。
+
+<ApiTry path="/api/v1/catalog" query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} />
+
+```js
+import { createHaneokaClient } from "https://haneoka.org/embed/api-client.js";
+
+const api = createHaneokaClient({ server: "intl", locale: "ja" });
+for await (const page of api.pages("songs", { limit: 20 })) {
+  for (const { id, value } of page.items) console.log(id, value.musicTitle);
+}
+```
+
+## 次のステップ
+
+- [サーバーと言語](/ja/servers/releases/)
+- [公開データと CORS](/ja/conventions/)
+- [ランキングと履歴](/ja/servers/records/)
+- [JavaScript クライアント](/ja/servers/client/)
+- [埋め込みプレイヤー](/ja/embed/)
+- [OpenAPI 3.1](/openapi.json)

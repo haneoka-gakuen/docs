@@ -16,9 +16,22 @@ GET /api/v1/{resource}/views/{view}/{id}
 GET /api/v1/{resource}/relations/{relation}/{key}
 ```
 
-這些路徑預設使用當前 `intl` server。新增 `?server=jp` 或 `GET /api/v1/releases` 返回的其他 slug 選擇活動 server。顯式的 `/api/v1/servers/{server}/...` 使用同一個 catalog handler，並增加供可重現 build 使用的 `release` 引數。
+短網址只需一次請求就能讀取國際服目前的資料。日服加上 `?server=jp`。支援的資料類型與檢視請見[資料目錄](/zh-tw/servers/catalog/)。
 
-`resource`、`id`、`view`、`relation` 和 `key` 都由資料定義。構造路徑前先讀取 catalog manifest 或 index。`releases`、`servers`、`account`、`me`、`community` 和 `garupa` 等頂層分組保留自己的 API 路由，不是 catalog resource name。對動態片段進行 URL 編碼；只有路由明確接受 path 時才保留 `/`。
+## 跨來源請求
+
+任何網站都能讀取公開圖鑑、排行榜與媒體。請使用 `credentials: "omit"`。一般 GET 會直接傳回資料。傳送 JSON、附上 Authorization 或自行設定 If-None-Match 時，瀏覽器可能先以 OPTIONS 確認權限。這一步不會下載本文。
+
+```js
+const response = await fetch("https://haneoka.org/api/v1/cards/1", {
+  credentials: "omit",
+});
+if (!response.ok) throw new Error("HTTP " + response.status);
+const tag = response.headers.get("ETag");
+const card = await response.json();
+```
+
+讀取經使用者授權的資料要用[存取權杖](/zh-tw/guides/team-data/)。登入 Cookie 只在羽丘站內使用。請勿將個人權杖寫入公開網頁。
 
 試一個直接路由：
 
@@ -35,13 +48,11 @@ API 不會為 provider DTO 加入統一的 `id`、`title` 或 `data` wrapper。I
 | Header | 含義 |
 | --- | --- |
 | `X-Request-Id` | 錯誤或診斷報告的關聯 ID。 |
-| `X-Haneoka-Release-Id` | server-scoped 回應使用的當前 release。 |
-| `X-Haneoka-Source-Id` | 與該 release 關聯的 source snapshot。 |
 | `ETag` | 條件請求使用的 representation validator。 |
 | `Cache-Control` | 服務指定的新鮮度和重新驗證策略。 |
 | `Content-Range` | 返回的 byte range，或無效 range 時的 `bytes */size`。 |
 
-直接 alias 會在服務提升新 catalog 時變化。需要解釋使用者看到哪個資料版本時，可將 release headers 與快取一起儲存。需要穩定重放的應用可以改用顯式 `release` 請求；高階 release 頁面介紹該流程。
+ETag 只適用於同一個網址與語言。收到 304 時使用上次儲存的內容。若沒有 ETag，請依照快取規則重新讀取。
 
 ## Batch、view 和 relation
 
@@ -53,7 +64,7 @@ GET /api/v1/songs?id=100001&id=100002
 
 Catalog batch 返回 `{ "items": { ... }, "missing": [ ... ] }`。服務會排序並去重 ID 以穩定快取 key。缺失 ID 是該 ID 的結果，不表示請求失敗。
 
-Catalog manifest 會宣告每個 resource 的 view 和 relation。View 有自己的 index 和 entity shape。Relation 會返回以 ID 為鍵的 canonical entity（`valueMode: "ids"`），或 relation document 中的 provider record（`valueMode: "records"`）。按 manifest 提供的名稱和 shape 讀取，不能假設所有 resource 相同。
+從 `GET /api/v1/catalog` 傳回的 `resources[name].views` 和 `resources[name].relations` 選擇有效名稱。
 
 ## 快取和媒體
 

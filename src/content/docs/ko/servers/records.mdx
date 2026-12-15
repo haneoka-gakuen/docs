@@ -1,10 +1,10 @@
 ---
-title: 게임 기록
-description: Haneoka가 공식 서버에서 수집한 랭킹, 아레나, 플레이어 정보.
+title: 랭킹과 기록
+description: 게임 지역별로 곡 순위, 이벤트 기록과 아레나 순위를 조회합니다.
 ---
 import ApiTry from "../../../../components/ApiTry.astro";
 
-게임 기록은 공식 게임의 스냅샷으로, Haneoka의 계정 풀이 수집합니다. 모든 읽기는 공개이며 키가 필요 없습니다.
+게임 지역별로 곡 순위, 이벤트 기록과 아레나 순위를 조회합니다.
 
 각 지역은 별도의 게임 서버이므로 요청에는 **region**을 사용합니다.
 
@@ -25,7 +25,7 @@ import ApiTry from "../../../../components/ApiTry.astro";
 { "error": { "kind": "pending", "retryAfter": 30 } }
 ```
 
-`retryAfter`초를 기다린 뒤 같은 요청을 다시 보내세요. 대부분 몇 분 안에 완료됩니다.
+`retryAfter`가 숫자라면 해당 초 이상 기다리세요. null이거나 없으면 지금은 읽을 수 없다고 표시하고 나중에 직접 다시 시도할 수 있도록 하세요.
 
 ## 현재 이벤트
 
@@ -77,16 +77,50 @@ import ApiTry from "../../../../components/ApiTry.astro";
 
 <ApiTry path="/api/v1/game/records/{region}/arena/seasons/{seasonId}/leagues/{bandId}/search" params={[{ name: "region", value: "jp", options: ["jp", "tw", "en", "kr"] }, { name: "seasonId", value: "1" }, { name: "bandId", value: "1" }]} query={[{ name: "profileId", value: "59231009908" }]} locale="ko" />
 
-## 플레이어
+## 순위별 점수 추이
 
-게임에 표시되는 ID로 공개 프로필을 읽습니다.
+<ApiTry path="/api/v1/game/records/{region}/events/archive" params={[{ name: "region", value: "kr", options: ["jp", "tw", "en", "kr"] }]} />
 
-<ApiTry path="/api/v1/game/records/{region}/players/{profileId}" params={[{ name: "region", value: "jp", options: ["jp", "tw", "en", "kr"] }, { name: "profileId", value: "59231009908" }]} image="profile.profileCard.thumbnailUrls.0" locale="ko" />
+`rank`로 한 순위를 지정하거나 `milestones=1`로 1~10위와 20~100위의 10위 간격 점수를 받습니다. 종합과 챌린지는 100위까지, 포인트는 101위 이후도 조회할 수 있습니다. 이전 기록은 `nextBefore`를 `before`에 넣으세요. 시각은 유닉스 밀리초이며 정확한 점수는 십진 문자열입니다.
 
-처음 읽을 때 `pending`이 올 수 있습니다. 기록은 6시간 후 갱신됩니다.
+<ApiTry path="/api/v2/game/records/{region}/events/{eventId}/total/timeline" params={[{ name: "region", value: "kr", options: ["jp", "tw", "en", "kr"] }, { name: "eventId", value: "1" }]} query={[{ name: "rank", value: "10" }]} />
 
-## JavaScript에서
-
-```json
-{ "error": { "kind": "pending", "retryAfter": 30 } }
+```http
+GET /api/v2/game/records/{region}/status
+GET /api/v2/game/records/{region}/events/{eventId}/total/timeline?rank=10
+GET /api/v2/game/records/{region}/events/{eventId}/points/timeline?rank=500
+GET /api/v2/game/records/{region}/events/{eventId}/challenges/{challengeId}/timeline?milestones=1
+GET /api/v1/game/records/{region}/arena/seasons/{seasonId}/leagues/{bandId}/timeline
 ```
+
+## 플레이어 정보
+
+포인트 또는 아레나 랭킹에서 `profileId`로 검색하세요. 랭킹 행에 `profileCard`가 있으면 표시할 수 있습니다. 개별 프로필 조회는 중단되어 404를 반환합니다.
+
+## JavaScript
+
+```js
+import { createGameClient } from "https://haneoka.org/embed/api-client.js";
+const game = createGameClient({ region: "kr" });
+const { event } = await game.currentEvent();
+if (event?.totalRankingEnabled) {
+  const top = await game.eventRanking(event.id);
+  for (const row of top.rows.slice(0, 3)) console.log(row.name, row.scoreExact ?? row.score);
+  const trend = await game.timeline(event.id, { rank: 10 });
+  console.log(trend.samples);
+}
+```
+
+| SDK | HTTP |
+| --- | --- |
+| `events()` | `events/archive` |
+| `status()` | `v2 …/status` |
+| `songRanking(musicId)` | `songs/{musicId}/ranking` |
+| `challengeRanking(eventId, challengeId)` | `events/{eventId}/challenges/{challengeId}/latest` |
+| `eventPoints(eventId, start)` | `events/{eventId}/points/ranking` |
+| `eventPointSearch(eventId, query)` | `events/{eventId}/points/search` |
+| `arenaRanking(seasonId, bandId, start)` | `…/leagues/{bandId}/ranking` |
+| `arenaSearch(seasonId, bandId, query)` | `…/leagues/{bandId}/search` |
+| `arenaPopulation(seasonId, bandId, thresholds)` | `…/leagues/{bandId}/population` |
+| `arenaTimeline(seasonId, bandId)` | `…/leagues/{bandId}/timeline` |
+| `milestones(eventId, { board: "points" })` | `v2 …/points/timeline?milestones=1` |

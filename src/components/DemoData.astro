@@ -4,11 +4,11 @@ interface Props { kind: "api" | "core"; locale?: "en" | "ja" | "ko" | "zh-CN" | 
 const { kind, locale = "en" } = Astro.props;
 const text = demoText(locale);
 const presets = kind === "api"
-  ? [["entity", "Entity", "实体"], ["page", "Page", "分页"], ["batch", "Batch", "批量"], ["servers", "Servers", "服务器"], ["index", "Index", "索引"], ["relation", "Relation", "关联"], ["image", "Image URL", "图片 URL"], ["get", "GET", "GET"], ["request", "Request", "请求"], ["response", "Response", "原始响应"], ["url", "URL", "URL"]]
+  ? [["entity", "Entity", "实体"], ["page", "Page", "分页"], ["batch", "Batch", "批量"], ["servers", "Servers", "服务器"], ["catalog", "Catalog", "数据目录"], ["search", "Search", "搜索"], ["announcements", "Game announcements", "游戏公告"], ["index", "Index", "索引"], ["relation", "Relation", "关联"], ["image", "Image URL", "图片 URL"], ["get", "GET", "GET"], ["request", "Request", "请求"], ["response", "Response", "原始响应"], ["url", "URL", "URL"]]
   : [["memory", "Memory", "内存"], ["http", "HTTP JSON", "HTTP JSON"], ["file", "Local file", "本地文件"], ["haneoka", "Haneoka", "本站资料"]];
 const languages = [["ja", "日本語"], ["en", "English"], ["zh-TW", "繁體中文"], ["zh-CN", "简体中文"], ["ko", "한국어"]];
 const config = kind === "api"
-  ? { operation: "entity", resource: "songs", id: "100070", scope: { server: "intl", locale: "en" }, client: { baseUrl: "https://haneoka.org/api/v1/" } }
+  ? { operation: "entity", resource: "songs", id: "100001", scope: { server: "intl", locale }, client: { baseUrl: new URL("/api/v1/", import.meta.env.PUBLIC_HANEOKA_ORIGIN || "https://haneoka.org").href } }
   : { source: "memory", locale: "fr", maxBytes: 1048576, assetsBase: "https://docs.haneoka.org/examples/", data: { title: "Une promenade", background: "garden.svg" }, resourceKey: "garden.svg" };
 ---
 <section class="docs-demo" data-demo-kind={kind} data-ui-locale={locale} aria-label={text("Runnable example", "可运行示例")}>

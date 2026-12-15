@@ -22,7 +22,7 @@ Follow the [eight-step Vega tutorial](./vega/) to write two lines, save JSON, op
 
 ## Distribution status and developer installation
 
-Official browser modules are hosted at `https://haneoka.org/embed/{core,vega,cassiopeia,home-spot,vega-theme}.js`. Pin the already-published r22 modules beneath `/embed/r-22bfe102f7deb73f/`, or resolve a later verified release from the manifest. The [repository](https://github.com/haneoka-gakuen/haneoka/tree/main/packages) contains package source; generated SDK chunks/assets are deployment build outputs. npm publication remains a separate step. The self-hosted paths below are examples chosen by your application.
+Import a module directly from `https://haneoka.org/embed/`. The stable entry chooses compatible dependencies automatically. Each player owns its resources until you call `dispose()`.
 
 The self-hosting steps below are for developers building from source. Use Node.js 24 or later for the complete chart/story toolchain. Build and pack the embed, core and required peers from the same source workspace revision, then install your generated files into the host application. The vendor paths below are local output placeholders, not public downloads:
 
@@ -129,6 +129,6 @@ Keep the returned handle immediately, attach an error handler to `ready`, and di
 
 HTTP data and resources use CORS with credentials omitted by default. Their origins must permit your embedding page. An HTTP JSON source resolves relative paths against the document directory; memory/local data needs `assetsBase` or a resource resolver. Native image/audio/model loaders may have separate transport requirements, described in the host guide.
 
-Vega, Cassiopeia and Home Spot display the original Haneoka icon linking to [haneoka.org](https://haneoka.org/). Current hosts use a translucent corner overlay without a separate row or smaller scene. Attribution belongs to the host layer and identifies the engine; authors keep ownership and licenses for their documents and assets. Home Spot's link sits outside its game canvas and PNG export. The data-only core creates no UI; its optional `/branding` entry returns an anchor for custom visual hosts to own and remove.
+The shooting star links to [Haneoka](https://haneoka.org/). Hover over it or use Tab to reveal the site name. The 32 px mark has a 48 px touch target and takes no space away from the scene.
 
 Continue with [data sources](./core/), [Vega](./vega/), [Cassiopeia](./cassiopeia/) or [Home Spot](./home-spot/).

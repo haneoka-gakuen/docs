@@ -314,7 +314,7 @@ For the standalone viewer, optionally pass `shaders` as the URL of a JSON array 
 
 The runtime resolves declared URLs and leaves dialogue, IDs and source labels intact. Local resource maps use literal paths, including Unicode. The core loader releases owned Blob URLs; model providers and the renderer release their decoded and GPU resources. Transport defaults are CORS, omitted credentials, 64 MiB per response and a 30-second resource deadline. Dynamic runtime modules/Core scripts have their own browser loading paths.
 
-Every player shows a translucent Haneoka icon linking to [the main site](https://haneoka.org/), initially in the top-left corner. `brandingCorner: "top-right"` moves it. The overlay keeps the full scene area. Your story and assets retain their own authorship and licenses.
+The shooting star links to [Haneoka](https://haneoka.org/). Hover over it or use Tab to reveal the site name. The 32 px mark has a 48 px touch target and takes no space away from the scene. Place the badge in either top corner with `brandingCorner`.
 
 For a bundled application, the package name is `@haneoka/embed-vega`; theme and Haneoka helpers also have package subentries. Public npm installation is pending. Use the hosted browser modules for this tutorial. When building from the [source repository](https://github.com/haneoka-gakuen/haneoka/tree/main/packages/embed-vega), install its workspace dependencies and build before packing. Keep the theme's font and sprite assets with its built module. The parameter reference below covers the complete integration surface.
 
@@ -351,14 +351,13 @@ The browser entry is `https://haneoka.org/embed/vega-haneoka.js`; the bundled pa
 | snapshot | StoryEmbedSnapshot | phase loading/ready/cancelled/error/disposed, playing/paused/finished/seeking, commandIndex/commandCount/progress. Wrapper phase describes this handle. |
 | player | VegaPlayerHandle or undefined | Advanced child access; its lifetime is owned by the hosted handle. |
 | stage | manifest/modules/runtime/data/resources/ready | Current preparation stage, suitable for your own user-facing loading label. |
-| release | string or undefined | Selected immutable SDK release after the manifest is read. |
 | play/pause/next | ()=&gt;void | Require ready; otherwise throw Error. Delegated playback errors use the child error event. |
 | seek | (ratio:number)=&gt;Promise&lt;number&gt; | Finite 0–1 command-path progress; returns the restored boundary. Child range/lifecycle errors retain their meaning. |
 | subscribe | (listener)=&gt;unsubscribe | Receives future HaneokaStoryEvent values; subscribing after disposed throws Error. |
 | cancel | ()=&gt;void | Retires loading bootstrap. After ready use dispose. |
 | dispose | ()=&gt;Promise&lt;void&gt; | Idempotent; cancels, awaits bootstrap cleanup, disposes the child and loader, releases its container registration. Cleanup failures can reject AggregateError. Await before reuse. |
 
-Stage events are `{type:"stage",stage,release?}`. Load/state/seek/error shapes match mountStory below. The public module manifest and runtime descriptor belong to the same release; invalid module paths, runtime descriptor hash/length mismatch, runtime paths outside the distribution origin, import failures and resource errors reject ready. Failed bootstrap cleans up its child and registration so the host can create a fresh handle. Continue to dispose the failed handle to close your own lifecycle.
+The player reads the episode, its runtime data and only the Live2D models used in the episode. Multiple models are loaded in batches. Load progress is available through `{ type: "stage", stage }`.
 
 ## Every mountStory option
 
@@ -383,7 +382,7 @@ Required positional `container` is a browser HTMLElement with an ownerDocument/d
 | maxBytes | positive safe integer;67108864 | Per document/resource decoded bytes; illegal value RangeError. Not a combined GPU/cache budget. |
 | onListenerError | optional (unknown)→void | Observer-error sink, isolated from playback results. |
 | theme | portable/haneoka; portable | Haneoka requires its theme/shell plugins. Missing contributions reject ready. |
-| brandingCorner | top-left/top-right; top-left | Always-visible translucent corner attribution over the full-size scene; no hide option. |
+| brandingCorner | `top-left` / `top-right` | Place the badge in either top corner with `brandingCorner`. |
 | shell | false or VegaPlayerShellOptions | Portable defaults false; Haneoka defaults `{initialScreen:"game"}`. Full fields below. |
 | plugins | readonly VegaPlugin[];[] | Appended providers/commands after richtext, portable UI, Three and resource adapter. Real plugin setup/manifest/contributions are required; setup/dependency failures reject ready. |
 | renderer | ThreeRendererPluginOptions;\{\} | Full renderer and post-texture settings below. |
@@ -424,7 +423,7 @@ The common loader options use the detailed [core transport/resource contract](..
 | subtitlesEnabled | boolean/true | Display available subtitles. |
 | bgmEnabled | boolean/true | BGM enabled preference. |
 
-Nonfinite numeric settings use their fallback; boolean settings are normalized. Unknown shell setting keys throw RangeError when set. `webText` is present in the published source revisions engine1916c57/theme1d5b20e/shell436ade8; use a matching build or a later CDN receipt containing those revisions. If you explicitly pin the old r22 player, use the settings supported by that revision. On a matching shell, set `shell.initialSettings.webText` at construction or `story.player.shell.setSetting("webText", true)` after ready.
+Import a module directly from `https://haneoka.org/embed/`. The stable entry chooses compatible dependencies automatically. Each player owns its resources until you call `dispose()`.
 
 ## Nested renderer options
 
@@ -467,4 +466,4 @@ AdvStory has commands (required by this mount), optional runtime and localizatio
 
 Events are `{type:"load",event:EmbedEvent}`, `{type:"state",snapshot}`, `{type:"seek",commandIndex}`, `{type:"error",error}`. Load event fields follow core; state publishes changed snapshots at100ms and on controls. Listener exceptions are isolated. A disposal completes with phase disposed; its state/load events can be observed by construction listeners. Resource/source/plugin failures keep their actual errors; cancellation rejects signal.reason. This embed does not add a second error-code taxonomy.
 
-This page uses the stable aliases. The older immutable r22 player retains its reserved-row attribution layout. When explicitly pinning a revision, keep engine, theme, shell and runtime versions compatible.
+Import a module directly from `https://haneoka.org/embed/`. The stable entry chooses compatible dependencies automatically. Each player owns its resources until you call `dispose()`.

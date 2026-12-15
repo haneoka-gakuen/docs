@@ -4,7 +4,6 @@ import { REFERENCE_PAGES, REGISTRY } from '../src/data/api/index.mjs';
 import { LOCALES, tr, localizeHref } from '../src/data/api/i18n.mjs';
 import { mdxText } from '../src/data/api/render.mjs';
 import examples from '../src/data/api/image-examples.json' with { type: 'json' };
-import extension from '../src/data/api/openapi-extension.json' with { type: 'json' };
 const aliases = { 'guides/game-api':'servers/records', 'reference/game':'servers/records', 'reference/releases':'servers/releases', 'reference/catalog':'servers/catalog', 'reference/media':'servers/media', 'reference/team-builder':'servers/client', 'reference/announcements':'servers/announcements', 'reference/game-records':'servers/records', 'reference/garupa':'providers/bestdori', 'reference/auth':'auth', 'reference/account':'auth', 'reference/account-sync':'auth', 'reference/community-posts':'community/posts', 'reference/community-social':'community/profiles', 'reference/community-forums':'community', 'reference/community-uploads':'community/uploads', 'reference/error-codes':'errors', 'concepts/authentication':'auth' };
 const patchLinks = text => text.replace(/\]\(\/(?!\/)([^)\s]*)(\/?)(?=\))/gu, (all, target) => {
  const value=target.replace(/\/$/u,''); return aliases[value] ? `](/${aliases[value]}/` : all;
@@ -26,10 +25,5 @@ for(const name of ['local-computation','image-exports']) {
  }
 }
 await mkdir('public/examples',{recursive:true});for(const[k,v]of Object.entries(examples))await writeFile(`public/examples/${k}-image.json`,JSON.stringify(v,null,2)+'\n');
-const base=JSON.parse(await readFile('public/openapi.json','utf8'));
-base.paths={...base.paths,...extension.paths};
-base.components.schemas={...base.components.schemas,...extension.components.schemas};
-base.components.securitySchemes={...base.components.securitySchemes,...extension.components.securitySchemes};
-await writeFile('public/openapi.json',JSON.stringify(base,null,2)+'\n');
 const redirects=[];for(const[from,to]of Object.entries(aliases))for(const locale of LOCALES){const prefix=locale==='en'?'':`/${locale}`;redirects.push(`${prefix}/${from}/ ${prefix}/${to}/ 301`);}
 await writeFile('public/_redirects',redirects.join('\n')+'\n');

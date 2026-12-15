@@ -1,10 +1,10 @@
 ---
-title: 遊戲記錄
-description: 排行榜、激奏舞台榜單和玩家資料，來自 Haneoka 自己採集的官方資料。
+title: 排行榜與歷史紀錄
+description: 依遊戲伺服器讀取樂曲排行榜、活動分數與激奏舞台排名。
 ---
 import ApiTry from "../../../../components/ApiTry.astro";
 
-遊戲記錄是官方遊戲資料的快照，由 Haneoka 自己的號池採集。所有讀取都是公開的，不需要金鑰。
+依遊戲伺服器讀取樂曲排行榜、活動分數與激奏舞台排名。
 
 請求使用 **region**，因為每個區都是獨立的遊戲伺服器：
 
@@ -25,7 +25,7 @@ region 和資料目錄的 `jp`、`intl` 伺服器是兩回事：`tw`、`en`、`k
 { "error": { "kind": "pending", "retryAfter": 30 } }
 ```
 
-等待 `retryAfter` 秒後重復同一請求。多數讀取會在幾分鐘內完成。
+`retryAfter` 是數字時，請至少等待指定秒數再請求。若為 null 或沒有此欄位，請顯示資料暫時無法使用，讓使用者稍後重試。
 
 ## 當前活動
 
@@ -47,7 +47,7 @@ GET /api/v1/game/records/{region}/events/{eventId}/challenges/{challengeId}/late
 | --- | --- |
 | `rows[].rank`、`tied` | 名次，以及是否與其他行同名次 |
 | `rows[].scoreExact` | 十進位制字串形式的分數，總分超過 2^53 時請用它 |
-| `rows[].profileId` | 傳給玩家介面 |
+| `rows[].profileId` | 在同一排行榜查詢玩家時使用的 ID |
 | `rows[].profileCard` | 名片，可能為 `null` |
 | `rows[].cards` | 五個隊伍位置：成員、留影 ID 及養成值 |
 | `observedAtMs`、`stale` | 採集時間，以及是否已過期 |
@@ -92,25 +92,50 @@ GET /api/v1/game/records/{region}/events/{eventId}/challenges/{challengeId}/late
 
 <ApiTry path="/api/v1/game/records/{region}/arena/seasons/{seasonId}/leagues/{bandId}/search" params={[{ name: "region", value: "jp", options: ["jp", "tw", "en", "kr"] }, { name: "seasonId", value: "1" }, { name: "bandId", value: "1" }]} query={[{ name: "profileId", value: "59231009908" }]} locale="zh-TW" />
 
-## 玩家
+## 分數線走勢
 
-用遊戲內顯示的 ID 查詢公開資料。
+<ApiTry path="/api/v1/game/records/{region}/events/archive" params={[{ name: "region", value: "tw", options: ["jp", "tw", "en", "kr"] }]} />
 
-<ApiTry locale="zh-TW" path="/api/v1/game/records/{region}/players/{profileId}" params={[{ name: "region", value: "jp", options: ["jp", "tw", "en", "kr"] }, { name: "profileId", value: "59231009908" }]} image="profile.profileCard.thumbnailUrls.0" />
+用 `rank` 選一個名次，或用 `milestones=1` 同時取得第 1 至 10 名以及第 20、30 到 100 名的分數。總分榜和挑戰曲榜支援前 100 名，積分榜還能查詢 100 名以後。若要讀取較早的紀錄，請將 `nextBefore` 原樣傳給 `before`。時間是 Unix 毫秒，精確分數以十進位字串表示。
 
-首次讀取某位玩家時可能返回 `pending`。記錄超過六小時後會重新整理。
+<ApiTry path="/api/v2/game/records/{region}/events/{eventId}/total/timeline" params={[{ name: "region", value: "tw", options: ["jp", "tw", "en", "kr"] }, { name: "eventId", value: "1" }]} query={[{ name: "rank", value: "10" }]} />
 
-`profileCard.pages[].downloadUrl` 提供名片每一頁的 PNG 下載。
-
-## 在 JavaScript 中使用
-
-```js
-import { createGameClient } from "https://haneoka.org/tools/api-client.js";
-
-const game = createGameClient({ region: "jp" });
-const { event } = await game.currentEvent();
-const board = await game.eventRanking(event.id);
-for (const row of board.rows.slice(0, 3)) console.log(row.rank, row.name, row.scoreExact);
+```http
+GET /api/v2/game/records/{region}/status
+GET /api/v2/game/records/{region}/events/{eventId}/total/timeline?rank=10
+GET /api/v2/game/records/{region}/events/{eventId}/points/timeline?rank=500
+GET /api/v2/game/records/{region}/events/{eventId}/challenges/{challengeId}/timeline?milestones=1
+GET /api/v1/game/records/{region}/arena/seasons/{seasonId}/leagues/{bandId}/timeline
 ```
 
-客戶端還提供 `profile`、`songRanking`、`challengeRanking` 和 `arenaRanking`。
+## 玩家資訊
+
+若要在積分榜或激奏舞台榜找人，請以 `profileId` 搜尋。名片從排行榜各筆資料的 `profileCard` 讀取，此欄可能為空。個別玩家檔案查詢已停用，會傳回 404。
+
+## JavaScript 用法
+
+```js
+import { createGameClient } from "https://haneoka.org/embed/api-client.js";
+const game = createGameClient({ region: "tw" });
+const { event } = await game.currentEvent();
+if (event?.totalRankingEnabled) {
+  const top = await game.eventRanking(event.id);
+  for (const row of top.rows.slice(0, 3)) console.log(row.name, row.scoreExact ?? row.score);
+  const trend = await game.timeline(event.id, { rank: 10 });
+  console.log(trend.samples);
+}
+```
+
+| SDK | HTTP |
+| --- | --- |
+| `events()` | `events/archive` |
+| `status()` | `v2 …/status` |
+| `songRanking(musicId)` | `songs/{musicId}/ranking` |
+| `challengeRanking(eventId, challengeId)` | `events/{eventId}/challenges/{challengeId}/latest` |
+| `eventPoints(eventId, start)` | `events/{eventId}/points/ranking` |
+| `eventPointSearch(eventId, query)` | `events/{eventId}/points/search` |
+| `arenaRanking(seasonId, bandId, start)` | `…/leagues/{bandId}/ranking` |
+| `arenaSearch(seasonId, bandId, query)` | `…/leagues/{bandId}/search` |
+| `arenaPopulation(seasonId, bandId, thresholds)` | `…/leagues/{bandId}/population` |
+| `arenaTimeline(seasonId, bandId)` | `…/leagues/{bandId}/timeline` |
+| `milestones(eventId, { board: "points" })` | `v2 …/points/timeline?milestones=1` |

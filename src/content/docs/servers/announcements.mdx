@@ -22,7 +22,10 @@ Response shape:
 {
   "server": "intl",
   "available": true,
+  "requestedLocale": "zh-TW",
+  "actualSourceLocale": "zh-TW",
   "fetchedAt": "2026-09-30T04:14:16.536328Z",
+  "availableSourceLocales": ["zh-TW"],
   "announcements": [
     {
       "id": 23,
@@ -31,9 +34,10 @@ Response shape:
       "startAt": 1790730300,
       "endAt": 1790751600,
       "updatedAt": 1790695244,
-      "bodyImage": "https://haneoka.org/api/v1/announcements/media/intl/1aaf53f946ee62d677d1d8cb3b0e54ef6e7556ebe48af07bfeb76bd6f13851e3.jpg",
+      "bodyImage": "/api/v1/announcements/media/intl/23/1.jpg",
       "bodyImageWidth": 420,
       "bodyImageHeight": 180,
+      "actualSourceLocale": "zh-TW",
       "sourceLanguage": "zh-Hant"
     },
     {
@@ -43,6 +47,7 @@ Response shape:
       "startAt": 1790730000,
       "endAt": 1790751600,
       "updatedAt": 1790695246,
+      "actualSourceLocale": "zh-TW",
       "sourceLanguage": "zh-Hant"
     }
   ]
@@ -77,6 +82,8 @@ The detail response keeps the snapshot metadata beside the full record:
 {
   "server": "intl",
   "available": true,
+  "requestedLocale": "zh-TW",
+  "actualSourceLocale": "zh-TW",
   "fetchedAt": "2026-09-30T04:14:16.536328Z",
   "id": 23,
   "category": 6,
@@ -93,21 +100,30 @@ The detail response keeps the snapshot metadata beside the full record:
 
 ### Language and rendering
 
-`sourceLanguage` is an optional BCP 47 language tag inferred from the returned title and body, such as `ja`, `zh-Hant`, `zh-Hans`, `ko`, or `en`. Use it for the rendered article's `lang` value. The original server text is retained; the application chooses its own UI language. When `sourceLanguage` is absent or invalid, use `und` for content language and keep the application UI locale separately.
+Set `locale` to request a language. Check `actualSourceLocale` for the selected edition and `availableSourceLocales` for alternatives. With `include=body` the list also includes available HTML. Sanitize HTML before displaying it.
 
 ### Images and dimensions
 
-`bodyImage` and `banner` are optional absolute HTTPS URLs. Their matching `bodyImageWidth`, `bodyImageHeight`, `bannerWidth`, and `bannerHeight` values are optional intrinsic pixel dimensions. Use them to reserve layout space and preserve the source aspect ratio; CSS may scale the image for the viewport.
+`bodyImage` and `banner` can be absent. Resolve their paths using `api.mediaUrl(path)`. Use any supplied widths and heights to reserve space before each image loads.
 
-Inline `<img src>` values inside `html` are canonicalized to the same public media route. Use the returned URL and any supplied dimensions; do not rebuild an origin URL from source data.
+
 
 ## Download announcement media
 
-```http
-GET /api/v1/announcements/media/{server}/{fullhash}.{ext}
-HEAD /api/v1/announcements/media/{server}/{fullhash}.{ext}
+Read a list and follow the returned media links.
+
+```js
+import { createHaneokaClient } from "https://haneoka.org/embed/api-client.js";
+
+const api = createHaneokaClient({ server: "intl", locale: "en" });
+const feed = await api.announcements({ includeBody: true, limit: 10 });
+for (const item of feed.announcements) {
+  console.log(item.title, new Date(item.startAt * 1000));
+  if (item.banner) console.log(api.mediaUrl(item.banner));
+}
 ```
 
-`fullhash` is the lowercase 64-character SHA-256 digest of the downloaded bytes. Supported extensions are `avif`, `gif`, `jpg`, `jpeg`, `png`, and `webp`; the response uses the corresponding actual media type. Media responses are immutable and carry long-lived cache headers. A missing ID or media object returns `404`.
-
-Songs, characters, and related game records remain available through the [catalog API](../catalog/), including direct endpoints such as `/api/v1/songs`.
+```http
+GET /api/v1/announcements/media/{server}/{id}/{position}.{ext}
+HEAD /api/v1/announcements/media/{server}/{id}/{position}.{ext}
+```

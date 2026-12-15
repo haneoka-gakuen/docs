@@ -8,82 +8,64 @@ import DemoData from "../../../components/DemoData.astro";
 
 Start with the [complete song reader HTML](/examples/api-start.html). Read the list and choose a song to see its title and cover on the page. The [quickstart](/quickstart/) explains how to save it as index.html and open it over local HTTP. This starter uses `https://haneoka.org/embed/api-client.js` with no npm installation. Package imports and TypeScript snippets below are for an application that already builds those modules.
 
-`@haneoka/api-client/haneoka` provides `createHaneokaClient` for the resource API. The root `createApiClient` stays a general HTTP client for your own services. Use a matching build with the `./haneoka` entry. It works with browser/Node Fetch or a supplied `transport(Request)`.
+Choose a catalog and language once. You can override the defaults on individual requests.
 
-## Read and cancel
+```js
+import { createHaneokaClient, ApiClientError } from "https://haneoka.org/embed/api-client.js";
 
-```ts
-import { createHaneokaClient } from "@haneoka/api-client/haneoka";
-import { ApiClientError } from "@haneoka/api-client";
+const api = createHaneokaClient({ server: "intl", locale: "en" });
+const song = await api.entity("songs", "100001");
+console.log(song.musicTitle, api.mediaUrl(song.jacketUrl));
+```
 
-const api = createHaneokaClient({ baseUrl: "https://haneoka.org/api/v1/" });
+<DemoData kind="api" locale="en" />
+
+## Read a page
+
+```js
+for await (const page of api.pages("songs", { limit: 20 })) {
+  for (const entry of page.items) console.log(entry.id, entry.value.musicTitle);
+}
+
+const { items, missing } = await api.batch("cards", ["1", "2"]);
+console.log(items, missing);
+```
+
+A page may be shorter than `limit` or empty. Follow `nextCursor` until it is `null`. Use the same server, resource and view. Start again from page one after `invalid_cursor`.
+
+## Client methods
+
+| JavaScript | Result |
+| --- | --- |
+| `api.servers()` | Server list |
+| `api.catalog()` | Resources and views |
+| `api.search("MyGO", { limit: 5 })` | Search across languages |
+| `api.announcements({ includeBody: true })` | Announcement list |
+| `api.announcement(id)` | Announcement details |
+| `api.index("bands")` | Complete index |
+| `api.entity("songs", "100001")` | One record |
+| `api.batch("cards", ["1", "2"])` | Up to 100 records |
+| `api.page("cards", { limit: 10 })` | One page |
+| `api.pages("songs", { limit: 20 })` | All pages, on demand |
+| `api.relation("songs", "band", "1")` | Related records |
+| `api.mediaUrl(song.jacketUrl)` | Full media URL |
+| `api.chartImageUrl("100001", "expert")` | Chart image URL |
+| `api.chartAssets({ bandId: 1 })` | Chart artwork and sound references |
+
+## Handling errors
+
+`ApiClientError` includes `status`, `code`, `requestId` and `retryAfter` in seconds when provided by the server. Cancel a request by passing `signal`. Never retry a cancelled request automatically.
+
+```js
 const controller = new AbortController();
 try {
-  const servers = await api.servers({ signal: controller.signal });
-  const song = await api.entity("songs", "100070", {
-    server: "intl", locale: "en", signal: controller.signal,
-  });
-  console.log(servers, song);
+  const hits = await api.search("MyGO", { signal: controller.signal });
+  console.log(hits.total);
 } catch (error) {
-  if (error instanceof ApiClientError) {
-    console.error(error.code, error.status, error.requestId, error.retryable);
-  } else throw error;
+  if (!(error instanceof ApiClientError)) throw error;
+  console.error(error.code, error.status, error.retryAfter, error.requestId);
 }
-// Cancel a pending call: controller.abort().
 ```
-
-`baseUrl` is the `/api/v1/` root. `server` defaults to `intl` and comes from `servers()`; `locale` accepts `ja`, `en`, `zh-TW`, `zh-CN`, or `ko`. Catalog values keep all supplied languages. Authored embed documents can use other locales through [embed-core](../../embed/core/).
-
-## Pages and batches
-
-```ts
-let cursor: string | undefined;
-do {
-  const page = await api.page("songs", { server: "intl", limit: 20, ...(cursor ? { cursor } : {}) });
-  for (const entry of page.items) console.log(entry.id, entry.value);
-  cursor = page.nextCursor ?? undefined;
-} while (cursor !== undefined);
-
-const batch = await api.batch("songs", ["100001", "100070"], { server: "intl" });
-console.log(batch.items, batch.missing);
-```
-
-`page` defaults to limit 50 and validates item IDs, limit, cursor and snapshot identity. Short or empty pages can still continue. Batch accepts 1–100 submitted IDs and validates its envelope. Both can select `view` using a name declared in the manifest.
-
-`index(resource, scope)` reads the complete provider index; `entity(resource,id,scope)` reads one entry; `relation(resource,relation,key,scope)` reads the manifest-defined relation. Relations do not accept a view. Each supports `signal` and a `decode(value: unknown)` callback. The default result is a JSON value; a decoder performs runtime validation and gives your business DTO type.
-
-```ts
-const song = await api.entity("songs", "100070", {
-  decode(value) {
-    if (!value || typeof value !== "object" || !("musicId" in value)) {
-      throw new TypeError("Expected a song");
-    }
-    return value;
-  },
-});
-```
-
-Pass `release` only for a recorded immutable catalog ID. The client switches to `/servers/{server}/...` automatically. Ordinary direct aliases reject a release query. `chartImageUrl()` constructs a current-data image address; it does not fetch or decode binary content:
-
-```ts
-const url = api.chartImageUrl("100070", "expert", {
-  server: "intl", locale: "en", format: "svg", height: 720, download: false,
-});
-```
-
-## Errors and transport
-
-`ApiClientError` preserves method, URL, status, code, optional requestId, details and retryability. Aborted requests use `request_aborted` and are not retryable. HTTP gateway failures retain their status even with an HTML or malformed error body. Successful invalid JSON/schema responses report `invalid_content_type`, `invalid_json` or `invalid_payload`. The client does not retry automatically.
-
-Supply `headers` at construction or a custom `transport(request)` for your host. Ensure any authentication headers reach only their intended origin. Public catalog reads need no session. Use raw `response()` on the general client when you need image bytes or endpoint-specific error shapes such as [game records](../records/).
-
-## Try the client here
-
-Choose an operation, edit the JSON, and press **Load and run**. Each preset calls the actual client method. Page requests retain `nextCursor` in the editor for the next click. `client` contains constructor options; `scope` contains catalog call options; `request` contains general HTTP options. `validateMusicId: true` enables the shown example decoder. The read demo limits general requests to GET/HEAD and logs request URL/status without logging header values.
-
-<DemoData kind="api" />
-
-The example dynamically imports the published `https://haneoka.org/embed/api-client.js` only when you run it. The [manifest](https://haneoka.org/embed/manifest.json) identifies the current immutable release and its module paths. SDK files are deployment outputs from committed source. npm publication remains a separate distribution step.
 
 ## Constructor options
 
@@ -117,56 +99,13 @@ The following are complete `HaneokaScope`/`HaneokaReadOptions` fields. Pass the 
 
 | Field/argument | Type; default | Constraints, effect and failure |
 | --- | --- | --- |
-| `resource` | required string positional argument | Manifest resource name; lowercase letters/digits/hyphens, 1–64 characters, first/last alphanumeric. Reserved groups `game`, `search`, `account`, `admin`, `announcements`, `auth`, `catalog`, `community`, `garupa`, `me`, `release`, `releases`, `servers`, `sources`, `ui-marks` are rejected. Invalid syntax/group throws TypeError; a valid but missing resource returns HTTP404. |
 | `id`, relation `key`, image `songId` | required string where the method lists it | 1–256 characters, first alphanumeric; remaining characters may also include `.`, `_`, `:`, `~`, `-`. The client encodes a segment; `/` is excluded. Syntax failure throws TypeError; absence is endpoint-specific404. |
 | `server` | optional string; `intl` | Active registry slug; lowercase alphanumeric/hyphen, 1–40 characters, first/last alphanumeric. TypeError for syntax,404 for an inactive server. Selects data independently from locale. |
 | `locale` | optional `"ja" \| "en" \| "zh-TW" \| "zh-CN" \| "ko"`; omitted | Adds locale query, retaining localized catalog fields. Invalid locale throws TypeError. Omission lets the endpoint negotiate its supported language. Author-created embed documents can use other languages. |
-| `release` | optional string; current data | Returned `r-` plus20 lowercase hex digits. Changes resource URL to `/servers/{server}/…`. Invalid syntax throws TypeError; unavailable snapshot404. Direct HTTP aliases reject a release query. |
 | `signal` | optional AbortSignal; none | Cancels the request. Aborted transport becomes ApiClientError(request_aborted,status0,retryablefalse). Give each operation a fresh controller after cancellation. |
 | `view` | optional string; canonical resource | Manifest view name with the same syntax as resource. Adds `/views/{view}` for index/entity/batch/page. Invalid name TypeError, missing view404. Relation rejects any supplied view. |
 | `decode` | optional `(value: unknown) => T`; JSON-value decoder | Synchronous runtime validation/conversion. Applied to the complete index/entity/relation, each batch entity or each page item. Throwing causes invalid_payload; a thrown ApiClientError is retained. The generic type alone performs no validation. |
 
-## Every Haneoka method
-
-| Method | Arguments/options | Result and behavior |
-| --- | --- | --- |
-| `servers(scope = {})` | only `{ signal? }` | Promise of `{id,displayName,region}[]`, validated from the registry's `releases` array. `id` is the slug, not a release identifier. |
-| `index(resource, options = {})` | shared read options | Promise of complete resource/view index, or your decoded value. No automatic pagination. |
-| `entity(resource, id, options = {})` | required ID and shared read options | Promise of one canonical/view entity. |
-| `batch(resource, ids, options = {})` | required readonly string array and shared read options | 1–100 submitted IDs, counting duplicates before server deduplication; empty/over100/invalid ID throws TypeError. Returns `{items: Record<id,T>, missing: string[]}`. Missing entries are successful batch results. |
-| `page(resource, options = {})` | shared read options plus `limit?`, `cursor?` | Returns the envelope below. Requires collection/view entity storage at the endpoint. |
-| `relation(resource, relation, key, options = {})` | relation name has resource-name syntax; key has ID syntax | Returns decoded manifest-defined value. View+relation throws TypeError. Existing empty key result may be `{}`; missing relation404. |
-| `chartImageUrl(songId, difficulty, options = {})` | separate image options below | Returns a URL synchronously. It makes no request and has no cancellation/decoder. |
-
-### Page fields and snapshot rules
-
-`limit?: number` defaults to50 and must be an integer1–100; invalid values throw TypeError before fetching. `cursor?: string` defaults to no cursor. Return a nonempty cursor unchanged; malformed or mismatched values are rejected by the server. A cursor is bound to server/resource/view and the first release. Keep scope consistent, and restart the first page if that retained release becomes unavailable.
-
-| Response field | Type | Use |
-| --- | --- | --- |
-| `items` | readonly `{id:string,value:T}[]` | Up to the requested limit. Eight-shard scan budgets can produce a short or empty page with more data ahead. |
-| `total` | nonnegative safe integer | Manifest count; not this page's length. |
-| `limit` | integer1–100 | Requested effective limit. Client checks it matches the request. |
-| `nextCursor` | nonempty string or null | Only null means completion. |
-| `release.schema` | literal `haneoka-resource-release-identity-v1` | Snapshot envelope version. |
-| `release.server` | string | Must match the requested/default server. |
-| `release.releaseId` | string | Must match explicit release when supplied. |
-| `release.sourceId` | string | Source snapshot ID. Preserve it rather than constructing it. |
-
-The client validates IDs/envelope/snapshot shape. It does not reorder results, auto-follow pages or combine batch and pagination. The method interfaces keep those two forms separate.
-
-### Image URL arguments
-
-| Field | Type/default | Range and meaning |
-| --- | --- | --- |
-| `difficulty` | required path argument | `easy`, `normal`, `hard`, `expert`, `special`, `master`; invalid choice TypeError. Endpoint also requires that difficulty for the song. |
-| `server` | optional string; intl | Same server validation as scope. |
-| `locale` | optional supported Haneoka locale | Caption language query. |
-| `format` | optional `svg`/`png`; svg | Invalid value TypeError. |
-| `height` | optional integer; URL omits it and endpoint defaults720 | 360–1440 panel pixels; invalid value TypeError. Final canvas dimensions come from response headers. |
-| `download` | optional boolean; omitted | true sends1, false sends0. Omission leaves the endpoint's attachment default. |
-
-Image options have no release/view/decode/signal. Fetch the URL separately for bytes; see [chart images](../chart-images/) for rendering errors and deployment/font requirements.
 
 ## General HTTP request options and methods
 
@@ -189,26 +128,10 @@ const dto = await general.request("songs/100070", {
   headers: { Accept: "application/json" }, signal: request.signal,
 });
 const raw = await general.response("songs/100070", { method: "HEAD" });
-console.log(raw.status, raw.headers.get("X-Haneoka-Release-Id"));
+console.log(raw.status, raw.headers.get("ETag"));
 console.log(general.url("songs", { id: ["100001", "100070"] }));
 ```
 
 ## Complete error object
 
 `ApiClientError` extends Error. Its public fields are `name`, `message`, inherited `cause`, `code`, `details`, `method`, `url`, `status`, optional `requestId`, and `retryable`. HTTP errors use the returned nested error.code/message/details when available; HTML/bad error JSON falls back to http_STATUS while retaining status. Request ID comes from X-Request-Id. Network failure uses status0, network_error and retryabletrue; cancellation uses request_aborted/retryablefalse. HTTP408/429/5xx are marked retryable. Successful response format/decode failures use invalid_content_type/invalid_json/invalid_payload and are not automatically retried.
-
-The class can be constructed with `{code,message,method,url}` required, plus `cause?`, `details?`, `requestId?`, `retryable?` (false) and `status?` (0), for a custom transport's structured failure. Methods have no subscribe/events/dispose interface: results arrive through Promise/Response, and the caller owns AbortControllers and response streams.
-
-The package `./browser` source entry combines createApiClient, ApiClientError and createHaneokaClient; it adds no separate options or browser-only side effects. Hosted facade exports are selected by the release manifest.
-
-## Current official browser modules
-
-Stable modules use `https://haneoka.org/embed/{name}.js`; names include api-client, core, vega, cassiopeia, home-spot and vega-theme. To pin a version, read the [release manifest](https://haneoka.org/embed/manifest.json) and resolve its module paths against `https://haneoka.org/embed/`. Use paths from that same response for a matching release. Older immutable URLs retain their corresponding behavior.
-
-```js
-import { createHaneokaClient } from "https://haneoka.org/embed/api-client.js";
-const api = createHaneokaClient();
-console.log(await api.entity("songs", "100070", { server: "intl", locale: "en" }));
-```
-
-The manifest identifies the selected production release. Its immutable paths stay fixed as the stable aliases adopt later releases.

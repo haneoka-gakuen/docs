@@ -1,4 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import extension from "../src/data/api/openapi-extension.json" with { type: "json" };
+import { publicReads } from "../src/data/api/public-reads.mjs";
 
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 const anyObject = { type: "object", additionalProperties: true };
@@ -73,15 +75,8 @@ const accepted = (schema, description, headers) => ({
   202: json(schema, description, headers),
 });
 
-const releaseHeaders = {
-  "X-Haneoka-Release-Id": {
-    description: "Immutable release selected for this server-scoped response.",
-    schema: { type: "string", pattern: "^r-[a-f0-9]{20}$" },
-  },
-  "X-Haneoka-Source-Id": {
-    description: "Source snapshot associated with the selected release.",
-    schema: { type: "string" },
-  },
+const dataHeaders = {
+  ETag: { description: "Opaque HTTP validator when available.", schema: { type: "string" } },
 };
 const rangeHeaders = {
   "Accept-Ranges": {
@@ -126,18 +121,13 @@ const withHeaders = (responses, headers) =>
   );
 
 const authSecurity = [{ cookieSession: [] }];
-const releaseQuery = query(
-  "release",
-  { type: "string", pattern: "^r-[a-f0-9]{20}$" },
-  "Immutable release ID from a prior response.",
-);
 const resourcePath = (path, summary, options = {}) => {
   const { parameters: extraParameters = [], ...operationOptions } = options;
   return {
     parameters: [
       pathParam(
         "server",
-        "Active resource-server slug from GET /api/v1/releases.",
+        "Game catalog. Choose intl or jp.",
       ),
       ...extraParameters,
     ],
@@ -150,9 +140,7 @@ const resourcePath = (path, summary, options = {}) => {
   };
 };
 const currentServerQuery = query(
-  "server",
-  { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9-]{0,63}$" },
-  "Active server slug. Omit this parameter to read the default intl server. Static top-level groups such as releases, servers, account, me, community, and garupa are separate routes.",
+  "server", { type: "string", enum: ["intl", "jp"], default: "intl" }, "Game catalog. International game regions share intl.",
 );
 const latestResourcePath = (path, summary, options = {}) => {
   const { parameters: extraParameters = [], ...operationOptions } = options;
@@ -161,12 +149,12 @@ const latestResourcePath = (path, summary, options = {}) => {
     parameters: [
       pathParam(
         "resource",
-        "Resource name declared in the selected catalog manifest.",
+        "Resource name from GET /api/v1/catalog.",
       ),
       currentServerQuery,
       ...extraParameters,
     ],
-    get: operation(summary, withHeaders(response, releaseHeaders), {
+    get: operation(summary, withHeaders(response, dataHeaders), {
       ...operationOptions,
       operationId:
         options.operationId ?? `getLatest${path.replace(/[^A-Za-z0-9]+/g, "-")}`,
@@ -398,63 +386,17 @@ const paths = {
     },
     { operationId: "getAvatar", tags: ["Community"] },
   ),
-  "/api/v1/servers/{server}/release": resourcePath(
-    "release",
-    "Read the current or pinned release manifest",
-    {
-      operationId: "getRelease",
-      parameters: [
-        releaseQuery,
-        query(
-          "projection",
-          { type: "string", enum: ["identity"] },
-          "Use identity for the compact release descriptor.",
-        ),
-      ],
-      responses: withHeaders(
-        { 200: json(ref("ReleaseResponse")), 404: error(), 503: error() },
-        releaseHeaders,
-      ),
-    },
-  ),
   "/api/v1/servers/{server}/ui-marks": resourcePath(
     "ui-marks",
-    "Read the release UI mark mapping",
+    "List game UI marks",
     {
-      operationId: "getUiMarks",
-      parameters: [releaseQuery],
+      operationId: "getScopedUiMarks",
       responses: withHeaders(
         ok(
           { type: "object", additionalProperties: { type: "string" } },
-          "UI mark name to release asset path.",
+          "UI mark name to image path.",
         ),
-        releaseHeaders,
-      ),
-    },
-  ),
-  "/api/v1/servers/{server}/sources/tree": resourcePath(
-    "sources-tree",
-    "Read the release source tree",
-    {
-      operationId: "getSourceTree",
-      parameters: [releaseQuery],
-      responses: withHeaders(ok(ref("SourceTreeDocument")), releaseHeaders),
-    },
-  ),
-  "/api/v1/servers/{server}/sources/{sourcePath}": resourcePath(
-    "source-record",
-    "Read one published source DTO",
-    {
-      parameters: [
-        pathParam(
-          "sourcePath",
-          "Encoded path beginning with Assets/ or Packages/; preserve path separators.",
-        ),
-        releaseQuery,
-      ],
-      responses: withHeaders(
-        { 200: json(ref("SourceRecord")), 404: error() },
-        releaseHeaders,
+        dataHeaders,
       ),
     },
   ),
@@ -463,17 +405,15 @@ const paths = {
     "Read the catalog storage manifest",
     {
       operationId: "getCatalogManifest",
-      parameters: [releaseQuery],
-      responses: withHeaders(ok(ref("CatalogManifest")), releaseHeaders),
+      responses: withHeaders(ok(ref("CatalogManifest")), dataHeaders),
     },
   ),
   "/api/v1/servers/{server}/catalog/summary": resourcePath(
     "catalog-summary",
     "Read the catalog summary",
     {
-      operationId: "getCatalogSummary",
-      parameters: [releaseQuery],
-      responses: withHeaders(ok(ref("CatalogSummary")), releaseHeaders),
+      operationId: "getScopedCatalogSummary",
+      responses: withHeaders(ok(ref("CatalogSummary")), dataHeaders),
     },
   ),
   "/api/v1/servers/{server}/{resource}": resourcePath(
@@ -483,9 +423,8 @@ const paths = {
       parameters: [
         pathParam(
           "resource",
-          "Resource name declared in the catalog manifest.",
+          "Resource name from GET /api/v1/catalog.",
         ),
-        releaseQuery,
         query(
           "id",
           { type: "array", minItems: 1, maxItems: 100, items: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._:~-]{0,255}$" } },
@@ -499,7 +438,7 @@ const paths = {
           404: error(),
           502: error(),
         },
-        releaseHeaders,
+        dataHeaders,
       ),
     },
   ),
@@ -510,14 +449,13 @@ const paths = {
       parameters: [
         pathParam(
           "resource",
-          "Resource name declared in the catalog manifest.",
+          "Resource name from GET /api/v1/catalog.",
         ),
         pathParam("id", "Entity key returned by the resource index."),
-        releaseQuery,
       ],
       responses: withHeaders(
         { 200: json(ref("CatalogEntity")), 404: error() },
-        releaseHeaders,
+        dataHeaders,
       ),
     },
   ),
@@ -528,10 +466,9 @@ const paths = {
       parameters: [
         pathParam(
           "resource",
-          "Resource name declared in the catalog manifest.",
+          "Resource name from GET /api/v1/catalog.",
         ),
         pathParam("view", "View name declared in the resource manifest."),
-        releaseQuery,
         query(
           "id",
           { type: "array", minItems: 1, maxItems: 100, items: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._:~-]{0,255}$" } },
@@ -545,7 +482,7 @@ const paths = {
           404: error(),
           502: error(),
         },
-        releaseHeaders,
+        dataHeaders,
       ),
     },
   ),
@@ -556,15 +493,14 @@ const paths = {
       parameters: [
         pathParam(
           "resource",
-          "Resource name declared in the catalog manifest.",
+          "Resource name from GET /api/v1/catalog.",
         ),
         pathParam("view", "View name declared in the resource manifest."),
         pathParam("id", "View entity key returned by the view index."),
-        releaseQuery,
       ],
       responses: withHeaders(
         { 200: json(ref("CatalogEntity")), 404: error() },
-        releaseHeaders,
+        dataHeaders,
       ),
     },
   ),
@@ -580,11 +516,10 @@ const paths = {
           "Relation name declared in the resource manifest.",
         ),
         pathParam("key", "Relation key returned by the relation index."),
-        releaseQuery,
       ],
       responses: withHeaders(
         { 200: json(ref("CatalogRelationResponse")), 404: error() },
-        releaseHeaders,
+        dataHeaders,
       ),
     }),
 };
@@ -735,80 +670,14 @@ Object.assign(paths, {
 for (const tree of ["assets", "runtime", "objects"])
   paths[`/${tree}/{server}/{path}`] = resourcePath(
     `${tree}-media`,
-    `Read a release ${tree} object`,
+    `Read game media from ${tree}`,
     {
       parameters: [
-        pathParam("path", "Encoded release path from the release index."),
+        pathParam("path", "Use the path supplied by a catalog response."),
       ],
-      responses: binaryResponses("Release object bytes."),
+      responses: binaryResponses("Media bytes."),
     },
   );
-paths["/artifacts/{server}/{sourceId}/android/bundles/{filename}"] = readPath(
-  [
-    pathParam("server", "Active resource-server slug."),
-    pathParam("sourceId", "Source ID from release metadata."),
-    pathParam(
-      "filename",
-      "Unity bundle original filename from the source descriptor.",
-    ),
-  ],
-  "Read a content-addressed Android bundle",
-  binaryResponses("Unity bundle bytes.", "Bundle not found."),
-  { operationId: "getAndroidBundle", tags: ["Resource servers"] },
-);
-paths["/game-client/{server}/manifest.json"] = resourcePath(
-  "game-client-manifest",
-  "Read the current game-client manifest",
-  {
-    operationId: "getGameClientManifest",
-    responses: withHeaders(
-      {
-        200: json(ref("GameClientManifest")),
-        206: {
-          description: "Partial byte range of the manifest representation.",
-          headers: rangeHeaders,
-        },
-        404: text("Manifest not found."),
-        416: {
-          description: "The requested byte range is not satisfiable.",
-          headers: rangeHeaders,
-        },
-        503: text("Release unavailable."),
-      },
-      releaseHeaders,
-    ),
-  },
-);
-paths["/game-client/{server}/master/{filename}"] = resourcePath(
-  "game-client-master",
-  "Read a published Master file",
-  {
-    parameters: [
-      pathParam(
-        "filename",
-        "MasterDataSystemVersion.txt or a manifest-listed Master*.bin filename.",
-      ),
-    ],
-    responses: withHeaders(
-      binaryResponses("Published Master file bytes."),
-      releaseHeaders,
-    ),
-  },
-);
-paths["/game-client/{server}/asset/{platform}/{filename}"] = resourcePath(
-  "game-client-addressable",
-  "Read one Addressables object",
-  {
-    parameters: [
-      pathParam("platform", "Must equal the manifest platform."),
-      pathParam("filename", "Manifest- or index-listed filename."),
-    ],
-    responses: withHeaders(
-      binaryResponses("Addressables object bytes."),
-      releaseHeaders,
-    ),
-  },
-);
 paths["/api/v1/garupa/playlists"] = {
   get: operation(
     "Read the current Garupa playlist projection",
@@ -1914,27 +1783,6 @@ const schemas = {
     required: ["releases"],
     additionalProperties: false,
   },
-  ReleaseManifest: {
-    ...anyObject,
-    description:
-      "Release-specific manifest. Follow returned paths and identifiers.",
-  },
-  ReleaseIdentity: {
-    type: "object",
-    properties: {
-      schema: { const: "haneoka-resource-release-identity-v1" },
-      server: { type: "string" },
-      releaseId: { type: "string", pattern: "^r-[a-f0-9]{20}$" },
-      sourceId: { type: "string" },
-    },
-    required: ["schema", "server", "releaseId", "sourceId"],
-    additionalProperties: false,
-  },
-  ReleaseResponse: {
-    anyOf: [ref("ReleaseManifest"), ref("ReleaseIdentity")],
-    description:
-      "The default release manifest or the compact identity projection selected by projection=identity.",
-  },
   AuthConfig: {
     type: "object",
     properties: {
@@ -1963,112 +1811,6 @@ const schemas = {
     type: "object",
     properties: { email: { type: "string", format: "email" } },
     required: ["email"],
-    additionalProperties: false,
-  },
-  CatalogShardStorage: {
-    type: "object",
-    properties: {
-      algorithm: { const: "fnv1a32-mod-256" },
-      count: { type: "integer", minimum: 0 },
-      prefix: { type: "string" },
-      shards: {
-        type: "array",
-        uniqueItems: true,
-        items: { type: "string", pattern: "^[a-f0-9]{2}$" },
-      },
-    },
-    required: ["algorithm", "count", "prefix", "shards"],
-    additionalProperties: false,
-  },
-  CatalogRelationStorage: {
-    type: "object",
-    properties: {
-      algorithm: { const: "fnv1a32-mod-256" },
-      count: { type: "integer", minimum: 0 },
-      entityCount: { type: "integer", minimum: 0 },
-      prefix: { type: "string" },
-      shards: {
-        type: "array",
-        uniqueItems: true,
-        items: { type: "string", pattern: "^[a-f0-9]{2}$" },
-      },
-      valueMode: { type: "string", enum: ["ids", "records"] },
-    },
-    required: [
-      "algorithm",
-      "count",
-      "entityCount",
-      "prefix",
-      "shards",
-      "valueMode",
-    ],
-    additionalProperties: false,
-  },
-  CatalogViewStorage: {
-    type: "object",
-    properties: {
-      count: { type: "integer", minimum: 0 },
-      entities: ref("CatalogShardStorage"),
-      index: { type: "string" },
-      path: { type: "array", minItems: 1, items: { type: "string" } },
-      shape: { type: "string", enum: ["array", "object"] },
-    },
-    required: ["count", "entities", "index", "path", "shape"],
-    additionalProperties: false,
-  },
-  CatalogResource: {
-    type: "object",
-    properties: {
-      count: { type: "integer", minimum: 0 },
-      dependencies: {
-        type: "array",
-        uniqueItems: true,
-        items: { type: "string" },
-      },
-      entities: { anyOf: [ref("CatalogShardStorage"), { type: "null" }] },
-      index: { type: "string" },
-      kind: { type: "string" },
-      relations: {
-        type: "object",
-        additionalProperties: ref("CatalogRelationStorage"),
-      },
-      views: {
-        type: "object",
-        additionalProperties: ref("CatalogViewStorage"),
-      },
-    },
-    required: ["count", "dependencies", "index", "kind"],
-    additionalProperties: false,
-  },
-  CatalogManifest: {
-    type: "object",
-    properties: {
-      schema: { const: "haneoka-catalog-storage-v2" },
-      server: { type: "string" },
-      sourceId: { type: "string" },
-      summary: { type: "string" },
-      partition: {
-        type: "object",
-        properties: {
-          algorithm: { const: "fnv1a32-mod-256" },
-          shards: { const: 256 },
-        },
-        required: ["algorithm", "shards"],
-        additionalProperties: false,
-      },
-      resources: {
-        type: "object",
-        additionalProperties: ref("CatalogResource"),
-      },
-    },
-    required: [
-      "schema",
-      "server",
-      "sourceId",
-      "summary",
-      "partition",
-      "resources",
-    ],
     additionalProperties: false,
   },
   CatalogEntity: {
@@ -2109,46 +1851,7 @@ const schemas = {
   },
   CatalogSummary: {
     ...anyDocument,
-    description: "Release-defined catalog summary.",
-  },
-  SourceTreeDocument: {
-    ...anyDocument,
-    description: "Published source-tree document.",
-  },
-  SourceRecord: { ...anyObject, description: "Release-defined source DTO." },
-  GameClientManifest: {
-    type: "object",
-    properties: {
-      schema: { const: "haneoka-game-client-v1" },
-      server: { type: "string" },
-      sourceId: { type: "string" },
-      master: {
-        type: "object",
-        properties: { systemVersion: { type: "string" } },
-        required: ["systemVersion"],
-        additionalProperties: true,
-      },
-      addressables: {
-        type: "object",
-        properties: {
-          platform: { type: "string" },
-          catalogFile: { type: "string" },
-          catalogHashFile: { type: "string" },
-          embeddedCatalogFile: { type: "string" },
-          index: { type: "object", additionalProperties: true },
-        },
-        required: [
-          "platform",
-          "catalogFile",
-          "catalogHashFile",
-          "embeddedCatalogFile",
-          "index",
-        ],
-        additionalProperties: true,
-      },
-    },
-    required: ["schema", "server", "sourceId", "master", "addressables"],
-    additionalProperties: true,
+    description: "Catalog counts and feature availability.",
   },
   GarupaPlaylistProjection: { ...anyObject },
   SonolusDocument: { ...anyObject },
@@ -3061,7 +2764,6 @@ const schemas = {
     ],
     additionalProperties: false,
   },
-  BestdoriRecordMap: { type: "object", additionalProperties: true },
   BestdoriBand: {
     type: "object",
     additionalProperties: true,
@@ -3205,7 +2907,7 @@ const schemas = {
   BetterAuthResponse: { ...anyObject },
 };
 
-// Public catalog/embedding release contracts. Existing non-paged indexes retain their shape.
+// List, batch and page requests share the same URL.
 const catalogLocaleQuery = query(
   "locale", { type: "string", enum: ["ja", "en", "zh-TW", "zh-CN", "ko"] },
   "UI language; catalog values retain all supplied localized fields.",
@@ -3225,11 +2927,11 @@ for (const path of [
 ]) {
   paths[path].parameters.push(
     query("limit", { type: "integer", minimum: 1, maximum: 100 },
-      "Enable pagination. Defaults to 50 when cursor is present. Only collection/view entity storage supports it; do not combine with id."),
+      "Enable pagination. Defaults to 50 when cursor is present. Do not combine with id."),
     query("cursor", { type: "string", minLength: 1, maxLength: 2048 },
-      "Opaque continuation returned by the previous page. Retains its release and server/resource/view scope."),
+      "Pass the previous nextCursor unchanged with the same server, resource and view."),
   );
-  paths[path].get.description = "Without limit/cursor returns the provider index or id batch. Pagination scans at most eight shards per request; short/empty pages can continue. End only when nextCursor is null. Direct aliases reject release; explicit server routes accept an immutable release.";
+  paths[path].get.description = "Use repeated id values for a batch, or limit and cursor for a page. A page may contain fewer than limit rows. Stop only when nextCursor is null.";
 }
 schemas.CatalogPage = {
   type: "object",
@@ -3241,16 +2943,13 @@ schemas.CatalogPage = {
     total: { type: "integer", minimum: 0 },
     limit: { type: "integer", minimum: 1, maximum: 100 },
     nextCursor: { type: ["string", "null"] },
-    release: ref("ReleaseIdentity"),
   },
-  required: ["items", "total", "limit", "nextCursor", "release"],
+  required: ["items", "total", "limit", "nextCursor"],
   additionalProperties: false,
 };
 const imageHeaders = {
   "Content-Length": rangeHeaders["Content-Length"], ETag: rangeHeaders.ETag,
-  "X-Haneoka-Release-Id": releaseHeaders["X-Haneoka-Release-Id"],
   "X-Haneoka-Server": { schema: { type: "string" } },
-  "X-Haneoka-Chart-Renderer": { schema: { type: "string" } },
   "X-Haneoka-Image-Width": { schema: { type: "integer", minimum: 1 } },
   "X-Haneoka-Image-Height": { schema: { type: "integer", minimum: 1 } },
   "Content-Disposition": { schema: { type: "string" } },
@@ -3267,27 +2966,29 @@ for (const scoped of [false, true]) {
     pathParam("format", "Output representation.", { type: "string", enum: ["svg", "png"] }),
     catalogLocaleQuery,
     headerParam("Accept-Language", { type: "string" }, "Caption language when locale is absent."),
-    query("height", { type: "integer", minimum: 360, maximum: 1440, default: 720 }, "Chart panel height excluding the header; final canvas dimensions are response headers."),
-    query("download", { type: "string", enum: ["0", "1"], default: "1" }, "0 inline; 1 attachment."),
+    query("height", { type: "integer", minimum: 360, maximum: 1440, default: 1440 }, "Chart panel height excluding the header; final canvas dimensions are response headers."),
+    query("skillWindow", { type: "number", enum: [5, 5.25, 5.5, 5.75, 6, 6.25, 6.5, 6.75, 7, 7.5, 8, 8.5, 9, 10] }, "Skill duration in seconds."),
+    query("timeZone", { type: "string" }, "IANA time zone for captions."),
+    query("download", { type: "string", enum: ["0", "1"] }, "0 for an inline response, 1 for a download."),
     headerParam("If-None-Match", { type: "string" }, "Prior representation ETag."),
   ];
   const responses = {
-    200: { description: "Current chart overview. PNG requires deployed Fontsource manifest/files.", headers: imageHeaders,
+    200: { description: "Chart overview using the website rendering settings.", headers: imageHeaders,
       content: { "image/svg+xml": { schema: { type: "string" } }, "image/png": { schema: { type: "string", format: "binary" } } } },
     304: noContent("Unchanged representation; Content-Length absent.", Object.fromEntries(Object.entries(imageHeaders).filter(([name]) => name !== "Content-Length"))),
-    400: error("Invalid/repeated/empty parameters, request body, or unsupported release query."),
+    400: error("Invalid or repeated parameters, or an unexpected request body."),
     404: error("Server/song/difficulty/chart not found."),
     405: error("Method not allowed."), 406: error("Format not supported."),
     413: error("Chart/font/render budget exceeded."),
     501: error("Deployment has no PNG rasterizer."),
-    502: error("Chart parsing or image/font rendering failed."), 503: error("Current release unavailable."),
+    502: error("Chart parsing or image/font rendering failed."), 503: error("Chart data unavailable."),
   };
   const id = scoped ? "getScopedChartImage" : "getChartImage";
   paths[path] = {
     parameters,
     get: operation("Render a current chart image", responses, {
       operationId: id, tags: ["Chart images"],
-      description: "Prepared Worker update. Uses current data only; release is unsupported. SVG and PNG have bounded inputs/output and share layout dimensions. Repeated/empty query values reject.",
+      description: "PNG and SVG share the website artwork, note positions and sizing. SVG wraps the rendered PNG.",
     }),
     head: operation("Read chart image headers", Object.fromEntries(Object.entries(responses).map(([status, response]) => {
       const { content, ...headersOnly } = response;
@@ -3322,18 +3023,6 @@ schemas.SongRanking = {
   type: "object", properties: { ...recordsFreshness, musicId: { type: "integer", minimum: 1 }, rows: { type: "array", items: ref("GameRankingRow") } },
   required: ["region", "fetchedAtMs", "serverTimeMs", "stale", "musicId", "rows"], additionalProperties: false,
 };
-schemas.GamePlayerProfile = {
-  type: "object", properties: { ...recordsFreshness, profileId: { type: "string" }, profile: {
-    type: "object", properties: {
-      name: nullableText, level: nullableNumber, rankExp: nullableNumber, totalFavorite: nullableNumber, lastUpdatedAtMs: nullableNumber,
-      profileCard: { anyOf: [ref("GameProfileCard"), { type: "null" }] },
-      favoriteMemberCard: { anyOf: [{ type: "null" }, { type: "object",
-        properties: Object.fromEntries(["cardId", "awakeCount", "cardRank", "liveSkillLevel", "performanceSkillLevel"].map(name => [name, nullableNumber])),
-        required: ["cardId", "awakeCount", "cardRank", "liveSkillLevel", "performanceSkillLevel"], additionalProperties: false,
-      }] },
-    }, required: ["name", "level", "rankExp", "totalFavorite", "lastUpdatedAtMs", "profileCard", "favoriteMemberCard"], additionalProperties: false,
-  } }, required: ["region", "fetchedAtMs", "serverTimeMs", "stale", "profileId", "profile"], additionalProperties: false,
-};
 schemas.GameRecordsError = {
   type: "object", properties: { error: { type: "object", properties: {
     kind: { type: "string" }, retryAfter: nullableNumber,
@@ -3356,39 +3045,40 @@ schemas.EventRanking = {
   type: "object", properties: { ...recordsFreshness, eventId: { type: "string" }, challengeId: { type: "string" }, rows: { type: "array", items: ref("GameRankingRow") } },
   required: ["region", "fetchedAtMs", "serverTimeMs", "stale", "eventId", "rows"], additionalProperties: false,
 };
-for (const [tail, summary, schema, extra] of [
-  ["songs/{musicId}/ranking", "Read public song ranking", "SongRanking", [pathParam("musicId", "Positive decimal music ID.")]],
-  ["players/{profileId}", "Read public game profile", "GamePlayerProfile", [pathParam("profileId", "Region-specific public profile ID from a ranking result.")]],
-  ["events/current", "Read current tracked event", "EventTracker", []],
-  ["events/{eventId}/latest", "Read event point ranking", "EventRanking", [pathParam("eventId", "Positive decimal event ID.")]],
-  ["events/{eventId}/challenges/{challengeId}/ranking", "Read event challenge ranking", "EventRanking", [pathParam("eventId", "Positive decimal event ID."), pathParam("challengeId", "Positive decimal challenge ID.")]],
-]) {
-  paths[`/api/v1/game/records/{region}/${tail}`] = readPath(
-    [pathParam("region", "Game region, independent of catalog server and UI language.", recordsRegion), ...extra],
-    summary,
-    { 200: json(ref(schema)), 400: json(ref("GameRecordsError")), 401: json(ref("GameRecordsError")), 403: json(ref("GameRecordsError")), 404: json(ref("GameRecordsError")), 429: json(ref("GameRecordsError")), 502: json(ref("GameRecordsError")), 504: json(ref("GameRecordsError")) },
-    { operationId: `getGameRecords${schema}${tail.includes("challenges") ? "Challenge" : ""}`, tags: ["Game records"],
-      description: "Public Moenotes projection. Honor stale/timestamps and visibility. Record failures use error.kind/retryAfter; dispatcher failures use code/message/requestId. Event tracking is a prepared Worker update." },
-  );
+// A single producer owns each route. Extensions add endpoints that the base
+// descriptions do not cover. Public read schemas are shared across both hosts.
+for (const [path, item] of Object.entries(extension.paths)) {
+  // The website's private sync and recognition protocols are bound to a
+  // session. Third-party apps use the documented token-scoped data routes.
+  if (item["x-internal"]) continue;
+  if (paths[path]) throw new Error("Duplicate API route " + path);
+  paths[path] = item;
 }
+Object.assign(schemas, extension.components.schemas);
+publicReads({ paths, schemas, ref, query, pathParam, headerParam, json, error, binaryResponses, currentServerQuery, catalogLocaleQuery });
 
 for (const [path, item] of Object.entries(paths)) {
-  if (item.get && !path.startsWith("/api/auth/") && !item.head)
-    item.head = { ...item.get, operationId: `${item.get.operationId}Head` };
+  if (item.get && !path.startsWith("/api/auth/") && !path.startsWith("/v1/") && !item.head) {
+    item.head = { ...item.get, operationId: item.get.operationId + "Head" };
+  }
+  if (item.head) {
+    item.head.responses = Object.fromEntries(Object.entries(item.head.responses).map(([status, { content, ...headers }]) => [status, headers]));
+  }
 }
 
 const document = {
   openapi: "3.1.0",
   info: {
     title: "Haneoka Public API",
-    version: "2026-10-01",
+    version: "1",
     description:
-      "Public HTTP contracts served by haneoka.org. Manifest-driven catalog DTOs and provider projections retain their published fields; stable envelopes and transport behavior are described explicitly.",
+      "Use GET /api/v1/catalog to discover public game data. Public reads work across origins without cookies. Game records use regional IDs and preserve exact scores as strings. Operations marked with an authentication scheme require explicit credentials.",
   },
-  servers: [{ url: "https://haneoka.org", description: "Production" }],
+  servers: [{ url: "https://haneoka.org" }, { url: "https://haneoka.com" }],
+  externalDocs: { url: "https://docs.haneoka.org/" },
   tags: [
     { name: "Chart images", description: "Current chart SVG/PNG overview, dimensions and bounded rendering." },
-    { name: "Game records", description: "Public rankings and profiles by game region." },
+    { name: "Game records", description: "Public leaderboards, event history and rank timelines by game region." },
     {
       name: "Latest resource API",
       description:
@@ -3402,7 +3092,7 @@ const document = {
     {
       name: "Resource servers",
       description:
-        "Release discovery, immutable release selection, catalog documents, and release-backed files.",
+        "Game regions, catalog documents and media.",
     },
     {
       name: "Sonolus",
@@ -3428,6 +3118,7 @@ const document = {
   paths,
   components: {
     securitySchemes: {
+      ...extension.components.securitySchemes,
       cookieSession: {
         type: "apiKey",
         in: "cookie",

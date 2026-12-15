@@ -15,7 +15,7 @@ const languages = [["ja", "日本語"], ["en", "English"], ["zh-TW", "繁體中�
   <label>{text("Local scene JSON (optional)", "本地 scene JSON（可选）")}<input type="file" accept=".json,application/json" data-spot-file /></label>
   <label>{text("Local resource folder (file input)", "本地素材目录（file 用法）")}<input type="file" webkitdirectory multiple data-spot-folder /></label>
   <div class="docs-demo__actions"><button type="button" data-spot-run disabled>{text("Load", "加载")}</button><button type="button" data-spot-cancel disabled>{text("Cancel", "取消")}</button><button type="button" data-spot-exit disabled>{text("Exit and dispose", "退出并销毁")}</button></div>
-  <div class="docs-demo__stage" style="height:auto;aspect-ratio:16/9" data-spot-stage aria-busy="false"></div>
+  <div class="docs-demo__stage not-content" style="height:auto;aspect-ratio:16/9" data-spot-stage aria-busy="false"></div>
   <div class="docs-demo__presets" data-spot-characters role="group" aria-label={text("Scene characters", "场景角色")}></div>
   <label>{text("Selected character ID (0 clears)", "选择角色 ID（0 清除）")}<input type="text" value="1" data-spot-selection /></label>
   <div class="docs-demo__actions"><button type="button" data-spot-select disabled>{text("Select", "选择")}</button><button type="button" data-spot-replay disabled>{text("Replay", "重播")}</button><button type="button" data-spot-replace disabled>{text("Replace from JSON", "用当前 JSON 替换")}</button><button type="button" data-spot-resize disabled>{text("Resize", "更新视口")}</button></div>
@@ -28,7 +28,7 @@ const languages = [["ja", "日本語"], ["en", "English"], ["zh-TW", "繁體中�
 </section>
 <script>
   import { demoText } from "../../public/examples/demo-text.js";
-  const bindingUrl = "/examples/spot-demo.js";
+  const bindingUrl = new URL("/examples/spot-demo.js", location.origin).href;
   for (const root of document.querySelectorAll<HTMLElement>("[data-spot-demo]")) {
     if (root.dataset.spotBound) continue;
     root.dataset.spotBound = "pending";
