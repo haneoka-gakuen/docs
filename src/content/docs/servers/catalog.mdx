@@ -6,7 +6,7 @@ import ApiTry from "../../../components/ApiTry.astro";
 
 ## Start with the direct routes
 
-Use the short current-data URLs for ordinary application reads:
+Replace `{resource}` with the collection name. `/api/v1/songs` lists songs and `/api/v1/songs/100001` returns the details for “Mayoiuta”.
 
 ```http
 GET /api/v1/{resource}
@@ -17,15 +17,15 @@ GET /api/v1/{resource}/{id}?server=jp
 
 Omit `server` for `intl`, or set it to `jp`. Both forms return the data directly.
 
-Common resource names include `songs`, `bands`, `characters`, `cards`, `stories`, `events`, `audio`, `videos`, and `voices`. The selected catalog is authoritative: use its resource names, IDs, views, and relations instead of maintaining a hard-coded list.
+Common resources include `songs`, `bands`, `characters`, `cards`, `stories`, `events`, `audio`, `videos`, and `voices`. Read `/api/v1/catalog` for the complete set of resources, views, and relations on your server.
 
 ## Resource indexes and entities
 
-Try it: pick a song and server. Change the ID to any `musicId` from the index.
+Choose a server and enter any `musicId` from its index.
 
 <ApiTry path="/api/v1/songs/{id}" params={[{ name: "id", value: "100001" }]} query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} />
 
-An index request returns a provider-shaped document. Collection resources commonly return an object keyed by entity ID:
+The structure of an index depends on the resource. The song index is a JSON object keyed by song ID. The example shows selected fields from one entry.
 
 ```bash
 curl --fail-with-body https://haneoka.org/api/v1/songs
@@ -46,17 +46,17 @@ curl --fail-with-body https://haneoka.org/api/v1/songs
 }
 ```
 
-Read the complete entity with its key:
+Use the ID to fetch the full record.
 
 ```bash
 curl --fail-with-body https://haneoka.org/api/v1/songs/100001
 ```
 
-The entity may contain more fields than the index entry, such as localized credits, publication dates, combo rewards, chart paths, and video IDs. Preserve unknown fields and treat `null` as an explicit missing source value. Other resources define their own shapes; an event document, for example, uses `entries` and `hasGameEvents` rather than song fields.
+Song details can include localized credits, release dates, combo rewards, chart paths, and video IDs. Other collections use different fields. The event list, for example, uses `entries` and `hasGameEvents`.
 
 ## Optional pagination
 
-For a collection or declared view, add `limit` to request an envelope instead of its full index. 
+Add `limit` to a collection or view to receive one page of `items` together with `total` and `nextCursor`.
 
 ```http
 GET /api/v1/songs?server=intl&limit=20
@@ -72,7 +72,7 @@ GET /api/v1/{resource}/views/{view}?server=intl&limit=20
 }
 ```
 
-`limit` 1–100
+`limit` accepts integers from 1 to 100.
 
 A page may be shorter than `limit` or empty. Follow `nextCursor` until it is `null`. Use the same server, resource and view. Start again from page one after `invalid_cursor`.
 
@@ -90,31 +90,31 @@ do {
 } while (cursor !== null);
 ```
 
-The [typed client](../client/) validates the envelope and supports decoders for your entity DTOs.
+The [typed client](../client/) checks the page structure and accepts a custom decoder for each entry.
 
 ## Batch reads
 
-Repeat `id` to fetch a small set of entities:
+Repeat `id` to fetch several records in one request. The second ID here illustrates what happens when a record is missing.
 
-<ApiTry path="/api/v1/songs?id=100001&id=100002"  />
+<ApiTry path="/api/v1/songs?id=100001&id=999999"  />
 
 ```bash
 curl --fail-with-body \
-  'https://haneoka.org/api/v1/songs?id=100001&id=100002&server=jp'
+  'https://haneoka.org/api/v1/songs?id=100001&id=999999'
 ```
 
-The response is:
+Here is an excerpt of the response.
 
 ```json
 {
   "items": {
     "100001": { "musicId": 100001, "musicTitle": ["迷星叫", "Mayoiuta"] }
   },
-  "missing": ["100002"]
+  "missing": ["999999"]
 }
 ```
 
-`items` is keyed by the requested ID. `missing` lists IDs with no entity. Send 1–100 `id` parameters; the limit counts submitted parameters before de-duplication. The API sorts and de-duplicates IDs for cache stability.
+`items` contains the records keyed by ID, and `missing` lists any IDs that were not found. Send 1–100 `id` parameters per request. The API counts duplicates toward this limit, then sorts and deduplicates the IDs.
 
 ## Views and relations
 
@@ -135,19 +135,21 @@ GET /api/v1/{resource}/views/{view}?id={id}&id={id}
 GET /api/v1/{resource}/relations/{relation}/{key}
 ```
 
-## Field semantics that matter in clients
+## Common fields
 
 | Field pattern | How to use it |
 | --- | --- |
 | Localized arrays such as `musicTitle` and `bandName` | Choose the documented locale position and fall back when the value is empty. Keep the array for later locale changes. |
-| `*Url` and `file` paths | Resolve against `https://haneoka.org`; send the path back to the matching media or game-client route when a binary request is needed. |
+| `*Url` and `file` paths | Resolve relative paths with `new URL(path, "https://haneoka.org")`. |
 | Difficulty records | Read `difficultyName`, `displayLevel`, `playLevel`, `sortLevel`, and `noteCount` as separate values. Preserve the chart `file` path. |
+| `songs` / `comboRewards` | For each difficulty, use `comboCount` if present. Otherwise, `comboRateType` values 0–3 mean 25%, 50%, 75% and 100% of `noteCount`, rounded down. A 342-note chart awards the first tier at 85. |
+| `song-meta` / `gekisou.segments` | The optional `timing.justEnding` on a section lists the end time in milliseconds (`timeMs`), the affected note count (`notes`) and the early JUST window (`earlyMs`). A COMBO threshold bonus starts 1 ms after the triggering note. All notes at that timestamp use the previous multiplier. |
 | IDs such as `musicId`, `bandId`, and `videoIds` | Keep the source numeric or string type. IDs are resource-specific. |
 | `null` values | The source currently has no value. Do not convert `null` into an empty string. |
 
-## Advanced explicit form
+## Specify the server in the path
 
-For a server-scoped request, use:
+You can also put `jp` or `intl` directly in the URL path.
 
 ```http
 GET /api/v1/servers/{server}/{resource}

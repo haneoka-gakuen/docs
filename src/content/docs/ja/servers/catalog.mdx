@@ -4,9 +4,9 @@ description: 現在のリソース、エンティティ、ビュー、リレー�
 ---
 import ApiTry from "../../../../components/ApiTry.astro";
 
-## 直接ルートから始める
+## 最新のデータを取得する
 
-通常のアプリケーションの読み取りには、現在データの短い URL を使います。
+`{resource}` にデータの種類を指定します。`/api/v1/songs` で楽曲一覧、`/api/v1/songs/100001` で「迷星叫」の詳細を取得できます。
 
 ```http
 GET /api/v1/{resource}
@@ -17,15 +17,15 @@ GET /api/v1/{resource}/{id}?server=jp
 
 `server` の既定値は `intl` です。日本版は `jp` を指定します。どちらも直接データを返します。
 
-よく使うリソース名には `songs`、`bands`、`characters`、`cards`、`stories`、`events`、`audio`、`videos`、`voices` があります。選んだカタログが正です。固定の一覧を持たず、カタログのリソース名、ID、ビュー、リレーションを使ってください。
+主な種類は `songs`、`bands`、`characters`、`cards`、`stories`、`events`、`audio`、`videos`、`voices` です。選択したサーバーで利用できる種類と検索方法は `/api/v1/catalog` で確認できます。
 
-## リソースの索引とエンティティ
+## 一覧と詳細
 
-試してみましょう。楽曲とサーバーを選びます。ID は索引にある任意の `musicId` に変えられます。
+下のフォームでサーバーを選び、楽曲一覧の `musicId` を入力してください。
 
 <ApiTry path="/api/v1/songs/{id}" params={[{ name: "id", value: "100001" }]} query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} locale="ja" />
 
-索引のリクエストはプロバイダーの形のドキュメントを返します。コレクションのリソースは、エンティティ ID をキーにしたオブジェクトを返すのが一般的です。
+一覧の形式はデータの種類によって異なります。楽曲一覧は楽曲 ID をキーにした JSON オブジェクトです。以下は 1 曲分の抜粋です。
 
 ```bash
 curl --fail-with-body https://haneoka.org/api/v1/songs
@@ -52,11 +52,11 @@ curl --fail-with-body https://haneoka.org/api/v1/songs
 curl --fail-with-body https://haneoka.org/api/v1/songs/100001
 ```
 
-エンティティには、言語別のクレジット、公開日、コンボ報酬、譜面のパス、動画 ID など、索引のエントリーより多くのフィールドが含まれることがあります。未知のフィールドは保持し、`null` は元データにその値がないことを明示したものとして扱ってください。ほかのリソースは独自の形を持ちます。たとえばイベントのドキュメントは楽曲のフィールドではなく `entries` と `hasGameEvents` を使います。
+楽曲の詳細には各言語のクレジット、公開日、コンボ報酬、譜面のパス、動画 ID なども含まれます。イベント一覧では `entries` と `hasGameEvents` を参照してください。
 
-## 任意のページ分割
+## ページ単位で取得する
 
-コレクションや宣言済みのビューでは、`limit` を付けると索引全体ではなくエンベロープを返します。
+一覧またはビューに `limit` を指定すると、1 ページ分の `items`、総件数 `total`、次のページのカーソル `nextCursor` が返ります。
 
 ```http
 GET /api/v1/songs?server=intl&limit=20
@@ -72,7 +72,7 @@ GET /api/v1/{resource}/views/{view}?server=intl&limit=20
 }
 ```
 
-`limit` 1–100
+`limit` には 1 から 100 までの整数を指定できます。
 
 件数が `limit` より少ない場合や、空のページであっても、`nextCursor` が `null` になるまで同じサーバー、種類、ビューで次のページを取得します。`invalid_cursor` が返ったときは最初から取得し直します。
 
@@ -90,27 +90,27 @@ do {
 } while (cursor !== null);
 ```
 
-[型付きクライアント](../client/)はエンベロープを検証し、エンティティ DTO のデコーダーにも対応します。
+[型付きクライアント](../client/)はページの構造を検証します。各項目の読み取りには独自のデコーダーを指定できます。
 
 ## バッチ読み取り
 
-少数のエンティティを取得するには `id` を繰り返します:
+`id` を複数指定すると一度に取得できます。2 つ目の ID は該当する楽曲がない場合の例です。
 
-<ApiTry path="/api/v1/songs?id=100001&id=100002" locale="ja" />
+<ApiTry path="/api/v1/songs?id=100001&id=999999" locale="ja" />
 
 ```bash
 curl --fail-with-body \
-  'https://haneoka.org/api/v1/songs?id=100001&id=100002&server=jp'
+  'https://haneoka.org/api/v1/songs?id=100001&id=999999'
 ```
 
-レスポンス:
+レスポンスから一部の項目を抜粋します。
 
 ```json
 {
   "items": {
     "100001": { "musicId": 100001, "musicTitle": ["迷星叫", "Mayoiuta"] }
   },
-  "missing": ["100002"]
+  "missing": ["999999"]
 }
 ```
 
@@ -142,12 +142,14 @@ GET /api/v1/{resource}/relations/{relation}/{key}
 | `musicTitle` や `bandName` などの言語別配列 | 文書化された言語の位置を選び、値が空ならフォールバックする。あとで言語を切り替えられるよう配列は保持する。 |
 | `*Url` と `file` のパス | `https://haneoka.org` に対して解決する。バイナリが必要な場合は、そのパスを対応するメディアやゲームクライアントのルートに渡す。 |
 | 難易度のレコード | `difficultyName`、`displayLevel`、`playLevel`、`sortLevel`、`noteCount` を別々の値として読む。譜面の `file` パスは保持する。 |
+| `songs` / `comboRewards` | 難易度ごとに `comboCount` を参照する。省略時は `comboRateType` の 0～3 が順に `noteCount` の 25%、50%、75%、100% に対応し、小数点以下を切り捨てる。342 ノーツの譜面では 85 コンボで最初の報酬を獲得できる。 |
+| `song-meta` / `gekisou.segments` | 区間に `timing.justEnding` がある場合、終了時刻 `timeMs`、対象ノーツ数 `notes`、JUST の早押し判定幅 `earlyMs` を取得できる。時間の単位はミリ秒。COMBO 条件を満たしたノーツの譜面時刻から 1 ミリ秒後にボーナスが有効になる。同時押しには直前の倍率が適用される。 |
 | `musicId`、`bandId`、`videoIds` などの ID | 元の数値型・文字列型を保つ。ID はリソースごとに異なる。 |
 | `null` の値 | 元データに現在その値がない。`null` を空文字列に変換しない。 |
 
-## 上級者向けの明示的な形
+## パスでサーバーを指定する
 
-サーバー単位のリクエストには次を使います:
+`jp` または `intl` をパスに含めることもできます。
 
 ```http
 GET /api/v1/servers/{server}/{resource}

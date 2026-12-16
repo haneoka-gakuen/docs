@@ -1,12 +1,12 @@
 ---
-title: Catalog 資料
-description: 瀏覽當前 resource、entity、view、relation 和 batch。
+title: 資料目錄
+description: 讀取樂曲、卡片和活動的列表及詳細資料，依需求分頁、批次查詢或尋找相關項目。
 ---
 import ApiTry from "../../../../components/ApiTry.astro";
 
-## 先使用直接路由
+## 讀取最新資料
 
-普通應用使用讀取當前資料的短 URL：
+將 `{resource}` 換成資料類型。例如 `/api/v1/songs` 會傳回樂曲列表，`/api/v1/songs/100001` 會傳回《迷星叫》的詳細資料。
 
 ```http
 GET /api/v1/{resource}
@@ -17,15 +17,15 @@ GET /api/v1/{resource}/{id}?server=jp
 
 預設伺服器是 `intl`。日服使用 `server=jp`，兩種寫法都直接傳回資料。
 
-常見 resource name 包括 `songs`、`bands`、`characters`、`cards`、`stories`、`events`、`audio`、`videos` 和 `voices`。選定 catalog 才是權威來源，請使用它提供的 resource name、ID、view 和 relation，不要維護硬編碼列表。
+常用的類型有 `songs`、`bands`、`characters`、`cards`、`stories`、`events`、`audio`、`videos` 和 `voices`。透過 `/api/v1/catalog` 可查詢所選伺服器支援的所有類型及查詢方式。
 
-## 索引和實體
+## 列表和詳細資料
 
-試一試：選擇歌曲和伺服器。把 ID 換成索引裡的任意 `musicId`。
+可以在下方切換伺服器，或將範例 ID 換成列表中的任一 `musicId`。
 
 <ApiTry path="/api/v1/songs/{id}" params={[{ name: "id", value: "100001" }]} query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} locale="zh-TW" />
 
-Index 請求返回 provider-shaped document。Collection resource 通常返回以 entity ID 為鍵的 object：
+列表結構依資料類型而異。樂曲列表是以樂曲 ID 為鍵的 JSON 物件。以下節錄其中一首歌的部分欄位。
 
 ```bash
 curl --fail-with-body https://haneoka.org/api/v1/songs
@@ -46,17 +46,17 @@ curl --fail-with-body https://haneoka.org/api/v1/songs
 }
 ```
 
-使用 key 讀取完整 entity：
+使用樂曲 ID 即可直接查詢詳細資料。
 
 ```bash
 curl --fail-with-body https://haneoka.org/api/v1/songs/100001
 ```
 
-Entity 可能比 index 專案包含更多欄位，例如本地化創作者、釋出日期、combo rewards、譜面路徑和 video IDs。保留未知欄位，並把 `null` 視為 source 當前沒有值。其他 resource 有自己的 shape；events document 使用 `entries` 和 `hasGameEvents`，而不是歌曲欄位。
+詳細資料還可能包含多語言製作人員名單、發布日期、連擊獎勵、譜面路徑和影片 ID。活動列表的結構不同，請參閱 `entries` 和 `hasGameEvents`。
 
-## 可選分頁
+## 分頁讀取
 
-Collection 和已宣告的 view 可透過 `limit` 獲取分頁 envelope。這項介面屬於準備釋出的 Worker 更新，採用時應同時部署對應客戶端。
+在列表或檢視的查詢中加上 `limit` 即可分頁讀取。每頁包含項目 `items`、總筆數 `total` 和下一頁的游標 `nextCursor`。
 
 ```http
 GET /api/v1/songs?server=intl&limit=20
@@ -72,7 +72,7 @@ GET /api/v1/{resource}/views/{view}?server=intl&limit=20
 }
 ```
 
-`limit` 1–100
+`limit` 可設為 1 至 100。
 
 一頁可能少於 `limit` 筆，甚至是空的。只要 `nextCursor` 有值，就使用同一個伺服器、資料類型和檢視繼續讀取。`null` 表示已讀完。遇到 `invalid_cursor` 時請從第一頁重新開始。
 
@@ -90,31 +90,31 @@ do {
 } while (cursor !== null);
 ```
 
-[型別化客戶端](../client/) 提供 envelope 校驗與實體 decode。
+[型別化用戶端](../client/) 會檢查分頁結果的結構，也支援傳入自訂函式來解析每筆資料。
 
 ## 批次讀取
 
-<ApiTry path="/api/v1/songs?id=100001&id=100002" locale="zh-TW" />
+<ApiTry path="/api/v1/songs?id=100001&id=999999" locale="zh-TW" />
 
-重複 `id` 讀取一組 entity：
+重複傳入 `id` 即可一次查詢多筆資料。第二個 ID 用來示範查無資料時的結果。
 
 ```bash
 curl --fail-with-body \
-  'https://haneoka.org/api/v1/songs?id=100001&id=100002&server=jp'
+  'https://haneoka.org/api/v1/songs?id=100001&id=999999'
 ```
 
-回應為：
+以下只節錄與查詢結果有關的欄位。
 
 ```json
 {
   "items": {
     "100001": { "musicId": 100001, "musicTitle": ["迷星叫", "Mayoiuta"] }
   },
-  "missing": ["100002"]
+  "missing": ["999999"]
 }
 ```
 
-`items` 使用請求的 ID 作為 key；沒有 entity 的 ID 出現在 `missing`。提交 1–100 個 id 引數，去重前計算引數數量。API 會排序並去重 ID，以穩定快取。
+`items` 依 ID 列出找到的資料，`missing` 則列出找不到的 ID。一次可傳入 1 至 100 個 `id` 參數，重複值也會計入上限。回傳資料會依 ID 排序並移除重複項目。
 
 ## 檢視和關係
 
@@ -135,19 +135,21 @@ GET /api/v1/{resource}/views/{view}?id={id}&id={id}
 GET /api/v1/{resource}/relations/{relation}/{key}
 ```
 
-## 對呼叫方有用的欄位語義
+## 常用欄位
 
-| 欄位模式 | 使用方式 |
+| 欄位 | 用法 |
 | --- | --- |
-| `musicTitle`、`bandName` 等本地化陣列 | 選擇檔案規定的 locale 位置，值為空時提供 fallback；保留陣列以支援之後切換 locale。 |
-| `*Url` 和 `file` path | 以 `https://haneoka.org` 為基準解析，需要二進位制時傳送到對應 media 或 game-client 路由。 |
-| Difficulty record | 分別讀取 `difficultyName`、`displayLevel`、`playLevel`、`sortLevel` 和 `noteCount`，保留 chart `file` path。 |
-| `musicId`、`bandId`、`videoIds` 等 ID | 保留 source 的數字或字串型別；ID 規則由 resource 定義。 |
-| `null` | Source 當前沒有值，不要轉換為空字串。 |
+| `musicTitle`、`bandName` 等多語言陣列 | 依[語言順序](../releases/)取值。所選語言沒有內容時可顯示日文原名。保留完整陣列即可在本機切換語言。 |
+| `*Url` 和 `file` | 相對路徑以 `https://haneoka.org` 為基準。使用 `new URL(path, "https://haneoka.org")` 建立完整網址。 |
+| 樂曲難度 | `difficultyName` 是難度名稱，`displayLevel` 是顯示等級。另有 `playLevel`、`sortLevel`、音符數 `noteCount` 和譜面路徑 `file`。 |
+| `songs` / `comboRewards` | 同一難度優先讀取 `comboCount`。若無此欄位，`comboRateType` 的 0 至 3 分別對應 `noteCount` 的 25%、50%、75%、100%，結果無條件捨去小數。例如 342 鍵譜面的第一階段為 85 鍵。 |
+| `song-meta` / `gekisou.segments` | 區間的選用欄位 `timing.justEnding` 提供結束時刻 `timeMs`、可提早按下的音符數 `notes` 及 JUST 提前判定範圍 `earlyMs`，時間單位為毫秒。COMBO 達標加成從觸發音符的譜面時間加 1 毫秒起生效，同一時刻的音符沿用原倍率。 |
+| `musicId`、`bandId`、`videoIds` 等 ID | 有些 ID 是數字，有些是字串。請保留 API 傳回的型別。 |
+| `null` | 目前沒有值。保留 `null`，以便和空字串區分。 |
 
-## 高階顯式形式
+## 在路徑中指定伺服器
 
-Server-scoped 請求使用：
+也可以將 `jp` 或 `intl` 寫在路徑中。
 
 ```http
 GET /api/v1/servers/{server}/{resource}

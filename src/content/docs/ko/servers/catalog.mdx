@@ -4,9 +4,9 @@ description: 현재 리소스, 엔티티, 뷰, 관계, 배치를 살펴봅니다
 ---
 import ApiTry from "../../../../components/ApiTry.astro";
 
-## 직접 라우트로 시작하기
+## 최신 데이터 가져오기
 
-일반 애플리케이션 읽기에는 현재 데이터용 짧은 URL을 쓰세요.
+`{resource}`에 데이터 종류를 입력하세요. `/api/v1/songs`로 곡 목록을, `/api/v1/songs/100001`로 「迷星叫」의 상세 정보를 가져올 수 있습니다.
 
 ```http
 GET /api/v1/{resource}
@@ -19,13 +19,13 @@ GET /api/v1/{resource}/{id}?server=jp
 
 자주 쓰는 리소스 이름으로는 `songs`, `bands`, `characters`, `cards`, `stories`, `events`, `audio`, `videos`, `voices`가 있습니다. 선택한 카탈로그가 기준입니다. 고정된 목록을 두지 말고 카탈로그의 리소스 이름, ID, 뷰, 관계를 쓰세요.
 
-## 리소스 색인과 엔티티
+## 목록과 상세 정보
 
 직접 해 보세요. 곡과 서버를 고릅니다. ID는 색인에 있는 아무 `musicId`로 바꿀 수 있습니다.
 
 <ApiTry path="/api/v1/songs/{id}" params={[{ name: "id", value: "100001" }]} query={[{ name: "server", value: "intl", options: ["intl", "jp"] }]} locale="ko" />
 
-색인 요청은 프로바이더 형태의 문서를 반환합니다. 컬렉션 리소스는 보통 엔티티 ID를 키로 하는 객체를 반환합니다.
+목록의 형식은 데이터 종류에 따라 다릅니다. 곡 목록은 곡 ID를 키로 하는 JSON 객체입니다. 아래는 한 곡의 필드를 일부만 표시한 예입니다.
 
 ```bash
 curl --fail-with-body https://haneoka.org/api/v1/songs
@@ -52,11 +52,11 @@ curl --fail-with-body https://haneoka.org/api/v1/songs
 curl --fail-with-body https://haneoka.org/api/v1/songs/100001
 ```
 
-엔티티에는 언어별 크레딧, 공개일, 콤보 보상, 채보 경로, 동영상 ID처럼 색인 항목보다 많은 필드가 들어 있을 수 있습니다. 알 수 없는 필드는 보존하고, `null`은 원본에 값이 없다는 명시로 다루세요. 다른 리소스는 각자의 형태를 가집니다. 예를 들어 이벤트 문서는 곡 필드 대신 `entries`와 `hasGameEvents`를 씁니다.
+곡 상세 정보에는 언어별 크레딧, 공개일, 콤보 보상, 채보 경로, 동영상 ID 등이 포함될 수 있습니다. 이벤트 목록에서는 `entries`와 `hasGameEvents`를 확인하세요.
 
-## 선택적 페이지 나누기
+## 페이지 단위로 가져오기
 
-컬렉션이나 선언된 뷰에서는 `limit`을 붙이면 전체 색인 대신 엔벌로프를 반환합니다.
+목록이나 뷰에 `limit`을 지정하면 한 페이지의 `items`, 전체 개수 `total`, 다음 페이지를 가리키는 `nextCursor`가 반환됩니다.
 
 ```http
 GET /api/v1/songs?server=intl&limit=20
@@ -72,7 +72,7 @@ GET /api/v1/{resource}/views/{view}?server=intl&limit=20
 }
 ```
 
-`limit` 1–100
+`limit`에는 1에서 100 사이의 정수를 지정하세요.
 
 항목이 `limit`보다 적거나 없더라도 `nextCursor`가 `null`이 될 때까지 같은 서버, 데이터 종류, 뷰로 계속 읽으세요. `invalid_cursor`가 반환되면 처음부터 다시 시작하세요.
 
@@ -90,27 +90,27 @@ do {
 } while (cursor !== null);
 ```
 
-[타입 클라이언트](../client/)는 엔벌로프를 검증하고 엔티티 DTO용 디코더를 지원합니다.
+[타입을 지원하는 클라이언트](../client/)가 페이지 구조를 확인합니다. 각 항목을 읽을 때 직접 만든 디코더를 사용할 수 있습니다.
 
 ## 배치 읽기
 
-엔티티 몇 개를 가져오려면 `id`를 반복합니다:
+`id`를 여러 번 지정하면 여러 곡의 정보를 한 번에 가져올 수 있습니다. 두 번째 ID는 해당하는 곡이 없는 경우를 보여 줍니다.
 
-<ApiTry path="/api/v1/songs?id=100001&id=100002" locale="ko" />
+<ApiTry path="/api/v1/songs?id=100001&id=999999" locale="ko" />
 
 ```bash
 curl --fail-with-body \
-  'https://haneoka.org/api/v1/songs?id=100001&id=100002&server=jp'
+  'https://haneoka.org/api/v1/songs?id=100001&id=999999'
 ```
 
-응답:
+응답에서 일부 필드만 발췌했습니다.
 
 ```json
 {
   "items": {
     "100001": { "musicId": 100001, "musicTitle": ["迷星叫", "Mayoiuta"] }
   },
-  "missing": ["100002"]
+  "missing": ["999999"]
 }
 ```
 
@@ -142,12 +142,14 @@ GET /api/v1/{resource}/relations/{relation}/{key}
 | `musicTitle`, `bandName` 같은 언어별 배열 | 문서화된 언어 위치를 고르고, 값이 비면 대체한다. 나중에 언어를 바꿀 수 있게 배열은 보존한다. |
 | `*Url`과 `file` 경로 | `https://haneoka.org` 기준으로 해석한다. 바이너리가 필요하면 그 경로를 해당 미디어나 게임 클라이언트 라우트로 보낸다. |
 | 난이도 레코드 | `difficultyName`, `displayLevel`, `playLevel`, `sortLevel`, `noteCount`를 각각의 값으로 읽는다. 채보 `file` 경로는 보존한다. |
-| `musicId`, `bandId`, `videoIds` 같은 ID | 원래 숫자·문자열 타입을 유지한다. ID는 리소스마다 다르다. |
+| `songs` / `comboRewards` | 난이도별로 `comboCount`를 먼저 확인한다. 값이 없으면 `comboRateType`의 0~3에 따라 `noteCount`의 25%, 50%, 75%, 100%를 구하고 소수점 이하는 버린다. 노트가 342개인 채보의 첫 보상 기준은 85콤보다. |
+| `song-meta` / `gekisou.segments` | 구간에 `timing.justEnding`이 있으면 종료 시각 `timeMs`, 해당 노트 수 `notes`, JUST 빠른 판정 범위 `earlyMs`를 확인할 수 있다. 시간 단위는 밀리초다. COMBO 조건을 달성한 노트의 채보 시각에서 1밀리초가 지나면 보너스가 적용된다. 같은 시각의 노트에는 이전 배율이 적용된다. |
+| `musicId`, `bandId`, `videoIds` 같은 ID | 원래 숫자 또는 문자열 타입을 유지한다. ID는 리소스마다 다르다. |
 | `null` 값 | 원본에 현재 값이 없다. `null`을 빈 문자열로 바꾸지 않는다. |
 
-## 고급 명시적 형태
+## 경로에 서버 지정하기
 
-서버 단위 요청에는 다음을 씁니다:
+URL 경로에 `jp`나 `intl`을 직접 넣어도 됩니다.
 
 ```http
 GET /api/v1/servers/{server}/{resource}
